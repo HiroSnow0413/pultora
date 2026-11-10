@@ -3,13 +3,24 @@ import SwiftUI
 struct ContentView: View {
     @State private var capture = CaptureManager()
     @State private var windowController = WindowController()
+    @State private var isOperating = false
+    @State private var needsAccessibility = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            PreviewView(layer: capture.layer) { windowController.window = $0 }
-                .frame(minWidth: 240, minHeight: 135)
-                .overlay { statusOverlay }
+            PreviewView(layer: capture.layer,
+                        targetDisplay: isOperating && capture.isRunning ? capture.selectedID : nil) {
+                windowController.window = $0
+            }
+            .frame(minWidth: 240, minHeight: 135)
+            .overlay { statusOverlay }
+            .overlay {
+                // 操作モード中はオレンジの枠で常に分かるようにする
+                Rectangle().strokeBorder(Color.orange, lineWidth: 3)
+                    .opacity(isOperating ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
             controls
         }
         .task { await capture.start() }
@@ -49,6 +60,13 @@ struct ContentView: View {
             }
             .disabled(capture.state == .starting)
 
+            Toggle(isOn: Binding(get: { isOperating }, set: setOperating)) {
+                Label("操作", systemImage: "cursorarrow.click")
+            }
+            .toggleStyle(.button)
+            .tint(.orange)
+            .help("ON のとき、プレビュー上のクリック・ドラッグ・スクロールを外部画面へ送る")
+
             Spacer()
 
             Button {
@@ -68,9 +86,27 @@ struct ContentView: View {
         .padding(.vertical, 6)
     }
 
+    private func setOperating(_ on: Bool) {
+        // 入力の送信にはアクセシビリティ許可が要る。無ければシステムのダイアログを出して OFF のまま
+        let trusted = !on || AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        needsAccessibility = !trusted
+        isOperating = on && trusted
+    }
+
     @ViewBuilder
     private var statusOverlay: some View {
         switch capture.state {
+        case .running where needsAccessibility:
+            VStack(spacing: 8) {
+                Text("操作モードにはアクセシビリティの許可が必要です").multilineTextAlignment(.center)
+                Button("システム設定を開く") {
+                    NSWorkspace.shared.open(URL(string:
+                        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                }
+            }
+            .padding()
+            .background(.black.opacity(0.7), in: .rect(cornerRadius: 8))
+            .foregroundStyle(.white)
         case .running:
             EmptyView()
         case .starting:

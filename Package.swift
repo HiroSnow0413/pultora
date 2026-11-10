@@ -5,6 +5,7 @@ let package = Package(
     name: "Pultora",
     platforms: [.macOS(.v15)],
     targets: [
-        .executableTarget(name: "Pultora", path: "Sources/Pultora")
+        .executableTarget(name: "Pultora", path: "Sources/Pultora"),
+        .testTarget(name: "PultoraTests", dependencies: ["Pultora"]),
     ]
 )
