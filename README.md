@@ -1,6 +1,10 @@
-# Pultora（仮称）
+<p align="center"><img src="images/banner.png" alt="Pultora：振り返らずに、生徒の画面を。"></p>
+
+# <img src="images/icon.png" width="40" align="top" alt=""> Pultora（仮称）
 
 教壇から振り返らずに、生徒側の HDMI モニター（拡張ディスプレイ）を Mac のメイン画面で確認・操作するための macOS アプリ。
+
+<p align="center"><img src="images/scene.png" width="720" alt="講師は手元の Mac の小さなプレビューで、背後の生徒用モニターを確認する"></p>
 
 - 外部ディスプレイをリアルタイムで小さくプレビュー
 - ボタン1つで拡大・縮小（元の位置とサイズに戻る）
@@ -26,6 +30,22 @@
 1. Pultora を開くと「画面収録」の許可を求められるので許可する。
 2. システム設定 > プライバシーとセキュリティ > 画面収録とシステムオーディオ録音 で Pultora をオンにする。
 3. Pultora を再起動する。
+
+## 外部モニターなしで試す（開発用）
+
+仮想ディスプレイを作るツールを用意している。中身は Pultora を通してしか見えないので、教室で背後のモニターが見えない状況を再現できる。
+
+```sh
+clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/virtual-display.m -o ~/Library/Caches/pultora-build/virtual-display
+~/Library/Caches/pultora-build/virtual-display        # 1920x1080。Ctrl+C で消える
+```
+
+Pultora の表示先メニューで「Pultora Test Display」を選ぶ。ウィンドウをメイン画面の端から外へドラッグすると、仮想ディスプレイに移せる。macOS の非公開 API（CGVirtualDisplay）を使うので、アプリ本体には組み込まない。
+
+## アイコン・画像素材
+
+- `python3 scripts/gen-image.py icon banner scene` で Gemini API（nano-banana）から作り直せる。API キーは `~/.gemini_tmp_key` に置く。
+- `images/icon_source.png` を差し替えたら `python3 scripts/make-icon.py` で `Resources/AppIcon.icns` と `images/icon.png` を作り直す。
 
 ## ライセンス
 

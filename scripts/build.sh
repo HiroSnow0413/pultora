@@ -10,9 +10,10 @@ IDENTITY="${PULTORA_SIGN_IDENTITY:-Apple Development}"
 
 swift build -c release --scratch-path "$SCRATCH"
 
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$SCRATCH/release/Pultora" "$APP/Contents/MacOS/Pultora"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign "$IDENTITY" "$APP"
 
 echo "built: $APP"
