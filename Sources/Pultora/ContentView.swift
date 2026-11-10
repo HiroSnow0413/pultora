@@ -10,7 +10,8 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             PreviewView(layer: capture.layer,
-                        targetDisplay: isOperating && capture.isRunning ? capture.selectedID : nil) {
+                        display: capture.isRunning ? capture.selectedID : nil,
+                        isOperating: isOperating) {
                 windowController.window = $0
             }
             .frame(minWidth: 240, minHeight: 135)
@@ -65,7 +66,7 @@ struct ContentView: View {
             }
             .toggleStyle(.button)
             .tint(.orange)
-            .help("ON のとき、プレビュー上のクリック・ドラッグ・スクロールを外部画面へ送る")
+            .help("ON のとき、プレビューにカーソルを入れると外部画面を直接操作できる。外部画面の端に押し当てるとメイン画面へ戻る")
 
             Spacer()
 

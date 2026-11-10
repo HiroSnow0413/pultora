@@ -1,10 +1,8 @@
 import AppKit
 
-/// プレビュー上の操作を、外部ディスプレイへの CGEvent に変換して送る。
-/// 送信後はカーソルを元の位置（プレビュー上）に戻す。
+/// プレビューと外部ディスプレイの座標変換と、カーソル移動イベントの送信。
 enum InputPoster {
-    private static let queue = DispatchQueue(label: "jp.wondercreate.pultora.input")
-    /// 自分が送ったイベントの目印。プレビューに戻ってきても再送しない（無限ループ防止）
+    /// 自分が送ったイベントの目印。監視側で拾っても無視する
     static let marker: Int64 = 0x50554C54   // "PULT"
 
     static func isOwn(_ event: NSEvent) -> Bool {
@@ -29,59 +27,30 @@ enum InputPoster {
                        y: min(display.minY + ny * display.height, display.maxY - 1))
     }
 
+    /// displayPoint の逆。外部ディスプレイ上の点 → プレビュー座標。
+    static func previewPoint(for point: CGPoint, in content: CGRect, display: CGRect) -> CGPoint {
+        CGPoint(x: content.minX + (point.x - display.minX) / display.width * content.width,
+                y: content.maxY - (point.y - display.minY) / display.height * content.height)
+    }
+
+    /// 画面の端に押し当てている量を1軸ぶん累積する。端から離れたら 0 に戻す。
+    static func edgePush(_ accumulated: CGFloat, position: CGFloat, min: CGFloat, max: CGFloat, delta: CGFloat) -> CGFloat {
+        if position <= min, delta < 0 { return accumulated + delta }
+        if position >= max, delta > 0 { return accumulated + delta }
+        return 0
+    }
+
     // MARK: 送信
 
-    static func click(at point: CGPoint, count: Int) {
-        let back = cursorLocation()
-        queue.async {
-            post(.leftMouseDown, at: point, clickState: count)
-            post(.leftMouseUp, at: point, clickState: count)
-            post(.mouseMoved, at: back)
-        }
-    }
-
-    /// ボタンを離した後にまとめて送る（押している最中に送ると実マウスと衝突するため）。
-    static func drag(from start: CGPoint, to end: CGPoint) {
-        let back = cursorLocation()
-        queue.async {
-            post(.leftMouseDown, at: start)
-            usleep(50_000)
-            let steps = 12
-            for i in 1...steps {
-                let t = CGFloat(i) / CGFloat(steps)
-                post(.leftMouseDragged, at: CGPoint(x: start.x + (end.x - start.x) * t,
-                                                    y: start.y + (end.y - start.y) * t))
-                usleep(15_000)
-            }
-            post(.leftMouseUp, at: end)
-            post(.mouseMoved, at: back)
-        }
-    }
-
-    static func scroll(at point: CGPoint, dx: CGFloat, dy: CGFloat, precise: Bool) {
-        let back = cursorLocation()
-        queue.async {
-            // スクロールはカーソル下のウィンドウに届くので、一瞬カーソルを移す
-            post(.mouseMoved, at: point)
-            // ponytail: 0.5px 未満の微小スクロールは丸めで消える。気になったら端数を持ち越す
-            if let event = CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
-                                   wheelCount: 2, wheel1: Int32(dy.rounded()), wheel2: Int32(dx.rounded()), wheel3: 0) {
-                event.location = point
-                event.setIntegerValueField(.eventSourceUserData, value: marker)
-                event.post(tap: .cghidEventTap)
-            }
-            post(.mouseMoved, at: back)
-        }
-    }
-
-    private static func cursorLocation() -> CGPoint {
-        CGEvent(source: nil)?.location ?? .zero
-    }
-
-    private static func post(_ type: CGEventType, at point: CGPoint, clickState: Int = 1) {
+    /// カーソルを移す。ボタンを押したままならドラッグとして送り、つかんでいるウィンドウが付いてくるようにする。
+    static func moveCursor(to point: CGPoint) {
+        let buttons = NSEvent.pressedMouseButtons
+        let (type, button): (CGEventType, CGMouseButton) =
+            buttons & 1 != 0 ? (.leftMouseDragged, .left)
+            : buttons & 2 != 0 ? (.rightMouseDragged, .right)
+            : (.mouseMoved, .left)
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
-                                  mouseCursorPosition: point, mouseButton: .left) else { return }
-        event.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+                                  mouseCursorPosition: point, mouseButton: button) else { return }
         event.setIntegerValueField(.eventSourceUserData, value: marker)
         event.post(tap: .cghidEventTap)
     }

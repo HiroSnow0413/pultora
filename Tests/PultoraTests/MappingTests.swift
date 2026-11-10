@@ -25,3 +25,20 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     let content = InputPoster.contentRect(in: bounds, display: left.size)
     #expect(InputPoster.displayPoint(for: CGPoint(x: 100, y: 150), in: content, display: left) == CGPoint(x: -1440, y: 540))
 }
+
+@Test func previewPointIsInverseOfDisplayPoint() {
+    let content = InputPoster.contentRect(in: bounds, display: display.size)
+    let original = CGPoint(x: 120, y: 200)
+    let there = InputPoster.displayPoint(for: original, in: content, display: display)
+    #expect(InputPoster.previewPoint(for: there, in: content, display: display) == original)
+}
+
+@Test func edgePushAccumulatesOnlyWhilePressingOutward() {
+    var push: CGFloat = 0
+    push = InputPoster.edgePush(push, position: 3431, min: 1512, max: 3431, delta: 30)   // 右端で右へ
+    push = InputPoster.edgePush(push, position: 3431, min: 1512, max: 3431, delta: 40)
+    #expect(push == 70)
+    #expect(InputPoster.edgePush(push, position: 3431, min: 1512, max: 3431, delta: -5) == 0)   // 戻したら解除
+    #expect(InputPoster.edgePush(0, position: 2000, min: 1512, max: 3431, delta: 50) == 0)      // 端でなければ溜めない
+    #expect(InputPoster.edgePush(-10, position: 1512, min: 1512, max: 3431, delta: -20) == -30) // 左端で左へ
+}
