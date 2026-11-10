@@ -1,0 +1,97 @@
+import SwiftUI
+
+struct ContentView: View {
+    @State private var capture = CaptureManager()
+    @State private var windowController = WindowController()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            PreviewView(layer: capture.layer) { windowController.window = $0 }
+                .frame(minWidth: 240, minHeight: 135)
+                .overlay { statusOverlay }
+            controls
+        }
+        .task { await capture.start() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(capture.isRunning ? Color.green : Color.secondary)
+                .frame(width: 8, height: 8)
+                .help(capture.isRunning ? "キャプチャ中" : "停止中")
+            Picker("表示先", selection: Binding(
+                get: { capture.selectedID },
+                set: { id in
+                    capture.selectedID = id
+                    Task { await capture.restartIfRunning() }
+                }
+            )) {
+                ForEach(capture.displays) { display in
+                    Text(display.isMain ? "\(display.name)（メイン）" : display.name)
+                        .tag(Optional(display.id))
+                }
+            }
+            .labelsHidden()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Button {
+                Task { capture.isRunning ? await capture.stop() : await capture.start() }
+            } label: {
+                Label(capture.isRunning ? "停止" : "開始",
+                      systemImage: capture.isRunning ? "stop.fill" : "play.fill")
+            }
+            .disabled(capture.state == .starting)
+
+            Spacer()
+
+            Button {
+                windowController.toggleZoom()
+            } label: {
+                Label(windowController.isZoomed ? "縮小" : "拡大",
+                      systemImage: windowController.isZoomed
+                        ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+            }
+
+            Toggle(isOn: $windowController.isFloating) {
+                Label("最前面", systemImage: "pin")
+            }
+            .toggleStyle(.button)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private var statusOverlay: some View {
+        switch capture.state {
+        case .running:
+            EmptyView()
+        case .starting:
+            ProgressView().controlSize(.small)
+        case .idle:
+            Text("停止中").foregroundStyle(.secondary)
+        case .error(let message):
+            VStack(spacing: 8) {
+                Text(message).multilineTextAlignment(.center)
+                if capture.needsPermission {
+                    Text("システム設定の「画面収録」で Pultora をオンにして、アプリを再起動してください。")
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                    Button("システム設定を開く") {
+                        NSWorkspace.shared.open(URL(string:
+                            "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+                    }
+                }
+            }
+            .foregroundStyle(.white)
+            .padding()
+        }
+    }
+}

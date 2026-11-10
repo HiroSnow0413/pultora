@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:pultora}",
+            "name": "Debug Pultora",
+            "target": "Pultora",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Pultora"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:pultora}",
+            "name": "Release Pultora",
+            "target": "Pultora",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Pultora"
+        }
+    ]
+}

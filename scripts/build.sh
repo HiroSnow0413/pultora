@@ -1,0 +1,18 @@
+#!/bin/zsh
+# Pultora.app をビルドして ~/Applications に置く。
+# 署名 ID を固定しているので、作り直しても画面収録・アクセシビリティの許可は外れない。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SCRATCH="$HOME/Library/Caches/pultora-build"   # 中間ファイルを Dropbox に同期させない
+APP="$HOME/Applications/Pultora.app"
+IDENTITY="${PULTORA_SIGN_IDENTITY:-Apple Development}"
+
+swift build -c release --scratch-path "$SCRATCH"
+
+mkdir -p "$APP/Contents/MacOS"
+cp "$SCRATCH/release/Pultora" "$APP/Contents/MacOS/Pultora"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+codesign --force --sign "$IDENTITY" "$APP"
+
+echo "built: $APP"
