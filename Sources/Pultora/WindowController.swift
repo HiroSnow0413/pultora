@@ -7,7 +7,11 @@ final class WindowController {
     @ObservationIgnored weak var window: NSWindow? {
         didSet {
             applyLevel()
-            if window !== oldValue { observeFrame() }
+            if window !== oldValue {
+                observeFrame()
+                // 前回の位置が復元された後に動かす
+                if oldValue == nil, let window { DispatchQueue.main.async { [weak window] in window.map(Self.moveToMainScreen) } }
+            }
         }
     }
 
@@ -73,6 +77,17 @@ final class WindowController {
         let full = window.styleMask.contains(.fullScreen)
         canZoomIn = !full && Self.zoomed(window.frame, larger: true, in: visible) != nil
         canZoomOut = full || Self.zoomed(window.frame, larger: false, in: visible) != nil
+    }
+
+    /// ウィンドウが外部画面にあれば、メイン画面（メニューバーのある画面）の中央へ移す。起動時と、Dock から開き直したときに呼ぶ。
+    /// 外部画面にあると、生徒には見えて先生には見えず、起動しなかったように見える
+    static func moveToMainScreen(_ window: NSWindow) {
+        guard let main = NSScreen.screens.first, window.screen != main else { return }
+        let visible = main.visibleFrame
+        let size = scaled(window.frame, toWidth: window.frame.width, in: visible).size
+        window.setFrame(NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2,
+                               width: size.width, height: size.height), display: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func applyLevel() {
