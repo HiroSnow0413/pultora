@@ -67,3 +67,15 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     // 縦長で高さいっぱいまで広げた（横は 534 までしか広がらない）→ 縮小できる状態
     #expect(WindowController.sizes(of: CGRect(x: 100, y: 0, width: 534, height: 949), in: visible).isZoomed)
 }
+
+@Test func smoothScrollSendsExactTotalAndSlowsDown() {
+    var remaining: CGFloat = -360, steps: [CGFloat] = []
+    while remaining != 0 {
+        let step = InputPoster.scrollStep(remaining: remaining)
+        steps.append(step)
+        remaining -= step
+    }
+    #expect(steps.reduce(0, +) == -360)                         // 送った合計がぴったり
+    #expect(steps.count < 25)                                    // 0.4 秒以内（16ms × 25）に終わる
+    #expect(zip(steps, steps.dropFirst()).allSatisfy { abs($0) >= abs($1) })   // だんだん遅くなる
+}

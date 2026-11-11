@@ -55,31 +55,62 @@ enum InputPoster {
         event.post(tap: .cghidEventTap)
     }
 
-    /// 外部画面の中央にあるウィンドウを、画面の高さの 1/3 ずつスクロールする。
-    /// スクロールはカーソルの下のウィンドウに届くので、カーソルを一瞬そこへ移して送り、すぐ戻す。
-    static func scroll(on display: CGDirectDisplayID, down: Bool) async {
-        guard let back = CGEvent(source: nil)?.location else { return }
+    /// 外部画面の中央にあるウィンドウを、1回につき画面の高さの 1/3 スクロールする。
+    /// 少しずつ減速しながら送ってなめらかに見せる。動いている途中で押されたら残りに足す。
+    @MainActor static func scroll(on display: CGDirectDisplayID, down: Bool) async {
         let bounds = CGDisplayBounds(display)
+        scrollRemaining += bounds.height / 3 * (down ? -1 : 1)
+        guard !isScrolling else { return }
+        isScrolling = true
+        defer { isScrolling = false }
+        // スクロールはカーソルの下のウィンドウに届くので、送り終わるまでカーソルを外部画面の中央に置く
         let target = CGPoint(x: bounds.midX, y: bounds.midY)
-        moveCursor(to: target)
-        // ponytail: 1回の量は固定。押しっぱなしで続けたくなったら Button の buttonRepeatBehavior を使う
-        if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
-                               wheel1: Int32(bounds.height / 3) * (down ? -1 : 1), wheel2: 0, wheel3: 0) {
-            event.location = target
-            event.setIntegerValueField(.eventSourceUserData, value: marker)
-            event.post(tap: .cghidEventTap)
+        await withCursor(at: target) {
+            while scrollRemaining != 0 {
+                let step = scrollStep(remaining: scrollRemaining)
+                scrollRemaining -= step
+                guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                          wheel1: Int32(step), wheel2: 0, wheel3: 0) else { break }
+                event.location = target
+                event.setIntegerValueField(.eventSourceUserData, value: marker)
+                event.post(tap: .cghidEventTap)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
         }
-        try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    @MainActor private static var scrollRemaining: CGFloat = 0
+    @MainActor private static var isScrolling = false
+
+    /// 1フレームで送る量。残りの 1/4 ずつ（だんだん遅くなる）。最後は 2px 以上ずつ送り切る。
+    static func scrollStep(remaining: CGFloat) -> CGFloat {
+        let size = min(abs(remaining), max(2, (abs(remaining) / 4).rounded()))
+        return remaining < 0 ? -size : size
+    }
+
+    /// カーソルを一時的に外部画面へ移して作業し、元の位置へ戻す。移している間は隠して、生徒側に見せない。
+    @MainActor private static func withCursor(at point: CGPoint, _ body: () async -> Void) async {
+        guard let back = CGEvent(source: nil)?.location else { return }
+        CGDisplayHideCursor(CGMainDisplayID())
+        moveCursor(to: point)
+        await body()
         moveCursor(to: back)
+        try? await Task.sleep(for: .milliseconds(30))   // 戻る前に表示すると、外部画面に一瞬見える
+        CGDisplayShowCursor(CGMainDisplayID())
     }
 
     /// 外部画面のデスクトップ（操作スペース）を左右に切り替える。
     /// ⌃← / ⌃→ はカーソルのある画面にだけ効くので、カーソルを一瞬その画面へ移してキーを送り、元の位置へ戻す。
-    static func switchSpace(on display: CGDirectDisplayID, toRight: Bool) async {
-        guard let back = CGEvent(source: nil)?.location else { return }
+    @MainActor static func switchSpace(on display: CGDirectDisplayID, toRight: Bool) async {
         let bounds = CGDisplayBounds(display)
-        moveCursor(to: CGPoint(x: bounds.midX, y: bounds.midY))
-        try? await Task.sleep(for: .milliseconds(50))
+        await withCursor(at: CGPoint(x: bounds.midX, y: bounds.midY)) {
+            try? await Task.sleep(for: .milliseconds(50))
+            postSpaceKeys(toRight: toRight)
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+
+    private static func postSpaceKeys(toRight: Bool) {
 
         let control: CGKeyCode = 59, arrow: CGKeyCode = toRight ? 124 : 123
         // 実際の矢印キーは fn・テンキーのフラグ付きで届く。同じ形にしないとショートカットとして扱われないことがある
@@ -93,7 +124,5 @@ enum InputPoster {
             event.setIntegerValueField(.eventSourceUserData, value: marker)
             event.post(tap: .cghidEventTap)
         }
-        try? await Task.sleep(for: .milliseconds(250))
-        moveCursor(to: back)
     }
 }
