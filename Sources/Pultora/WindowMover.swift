@@ -56,8 +56,34 @@ enum WindowMover {
             frame.size = size
         }
         setOrigin(window, CGPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
+        raise(window)
+    }
+
+    /// 最前面にしてアプリもアクティブにする。
+    static func raise(_ window: AXUIElement) {
         AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         NSRunningApplication(processIdentifier: pid(of: window))?.activate()
+    }
+
+    /// ディスプレイにあるウィンドウのうち、いちばん奥のものを前に出す。押すたびに全部を順に回る。
+    /// 切り替える相手がいなければ false。
+    static func cycleWindows(on display: CGDirectDisplayID) -> Bool {
+        let bounds = CGDisplayBounds(display)
+        let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let windows = infos.compactMap { info -> (pid: pid_t, frame: CGRect, title: String)? in   // 手前から順
+            guard info[kCGWindowLayer as String] as? Int == 0,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+                  let dict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: dict),
+                  frame.width >= 120, frame.height >= 80,
+                  bounds.contains(CGPoint(x: frame.midX, y: frame.midY)) else { return nil }
+            return (pid, frame, info[kCGWindowName as String] as? String ?? "")
+        }
+        guard windows.count > 1, let back = windows.last,
+              let window = window(pid: back.pid, frame: back.frame, title: back.title) else { return false }
+        raise(window)
+        return true
     }
 
     /// ディスプレイの、メニューバーと Dock を除いた領域（CG 座標）。

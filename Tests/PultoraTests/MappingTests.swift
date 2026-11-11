@@ -58,14 +58,22 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     #expect(visible.contains(clamped))
 }
 
-@Test func zoomStateFollowsActualSize() {
-    let visible = CGRect(x: 0, y: 0, width: 1512, height: 949)
-    // 起動時に大きいサイズで復元された → 縮小できる状態
-    #expect(WindowController.sizes(of: CGRect(x: 0, y: 382, width: 900, height: 567), in: visible).isZoomed)
-    // 小さいまま → 拡大できる状態
-    #expect(!WindowController.sizes(of: CGRect(x: 0, y: 0, width: 400, height: 290), in: visible).isZoomed)
-    // 縦長で高さいっぱいまで広げた（横は 534 までしか広がらない）→ 縮小できる状態
-    #expect(WindowController.sizes(of: CGRect(x: 100, y: 0, width: 534, height: 949), in: visible).isZoomed)
+@Test func zoomStepsThroughWidths() {
+    let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
+    let zoomed = { (w: CGFloat, h: CGFloat, larger: Bool) in
+        WindowController.zoomed(CGRect(x: 0, y: 0, width: w, height: h), larger: larger, in: visible)?.width
+    }
+    #expect(zoomed(400, 330, true) == 560)
+    #expect(zoomed(400, 330, false) == nil)          // いちばん小さい段階
+    #expect(zoomed(650, 536, true) == 720)           // 手で中途半端にした → 次の段階へ合わせる
+    #expect(zoomed(650, 536, false) == 560)
+    // 最後の段階の次は画面いっぱい（ここでは高さで頭打ち）、その先は無い
+    let full = zoomed(1200, 870, true)
+    #expect(full != nil && abs(full! - 1302) < 1)
+    #expect(zoomed(1302, 944, true) == nil)
+    // 縦長で高さいっぱいまで広げた → これ以上は大きくできないが、縮めることはできる
+    #expect(zoomed(534, 944, true) == nil)
+    #expect(zoomed(534, 944, false) == 400)
 }
 
 @Test func smoothScrollSendsExactTotalAndSlowsDown() {

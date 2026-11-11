@@ -8,7 +8,7 @@ struct PultoraApp: App {
         Window("Pultora", id: "main") {
             ContentView()
         }
-        .defaultSize(width: 400, height: 290)
+        .defaultSize(width: 400, height: 330)
         .windowResizability(.contentMinSize)
     }
 }

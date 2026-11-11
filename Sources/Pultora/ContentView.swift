@@ -24,6 +24,7 @@ struct ContentView: View {
         .task { await capture.start() }
     }
 
+    /// 上の段：Pultora 自身のこと（表示先、ウィンドウの大きさ、最前面）
     private var header: some View {
         HStack(spacing: 8) {
             Circle()
@@ -44,64 +45,17 @@ struct ContentView: View {
             }
             .labelsHidden()
 
-            Button(action: sendWindow) {
-                Label("ウィンドウを送る", systemImage: "macwindow.on.rectangle")
-            }
-            .fixedSize()
-            .help("ウィンドウの一覧を出し、選んだウィンドウを外部画面へ移す")
-            .disabled(capture.selectedID == nil)
-
-            // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
-            HStack(spacing: 4) {
-                Text("デスクトップ").font(.caption).foregroundStyle(.secondary)
-                ControlGroup {
-                    Button { switchSpace(toRight: false) } label: { Image(systemName: "chevron.left") }
-                    Button { switchSpace(toRight: true) } label: { Image(systemName: "chevron.right") }
+            group("大きさ") {
+                Button { windowController.zoom(larger: false) } label: {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
                 }
-                .fixedSize()
-            }
-            .help("外部画面のデスクトップを左右に切り替える")
-            .disabled(capture.selectedID == nil)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-    }
-
-    private var controls: some View {
-        HStack(spacing: 12) {
-            Button {
-                Task { capture.isRunning ? await capture.stop() : await capture.start() }
-            } label: {
-                Label(capture.isRunning ? "停止" : "開始",
-                      systemImage: capture.isRunning ? "stop.fill" : "play.fill")
-            }
-            .disabled(capture.state == .starting)
-
-            Toggle(isOn: Binding(get: { isOperating }, set: setOperating)) {
-                Label("操作", systemImage: "cursorarrow.click")
-            }
-            .toggleStyle(.button)
-            .tint(.orange)
-            .help("ON のとき、プレビューにカーソルを入れると外部画面を直接操作できる。外部画面の端に押し当てるとメイン画面へ戻る")
-
-            // 読ませるだけのスクロールなら、操作モードに入らずに済むように
-            ControlGroup {
-                Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
-                    .help("外部画面の中央にあるウィンドウを上へスクロール（操作モードにしなくてよい）")
-                Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
-                    .help("外部画面の中央にあるウィンドウを下へスクロール（操作モードにしなくてよい）")
-            }
-            .fixedSize()
-            .disabled(capture.selectedID == nil)
-
-            Spacer()
-
-            Button {
-                windowController.toggleZoom()
-            } label: {
-                Label(windowController.isZoomed ? "縮小" : "拡大",
-                      systemImage: windowController.isZoomed
-                        ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                .help("このウィンドウを一段階小さくする")
+                .disabled(!windowController.canZoomOut)
+                Button { windowController.zoom(larger: true) } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                }
+                .help("このウィンドウを一段階大きくする")
+                .disabled(!windowController.canZoomIn)
             }
 
             Toggle(isOn: $windowController.isFloating) {
@@ -111,6 +65,66 @@ struct ContentView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+    }
+
+    /// 下の段：外部画面への操作
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Button {
+                    Task { capture.isRunning ? await capture.stop() : await capture.start() }
+                } label: {
+                    Label(capture.isRunning ? "停止" : "開始",
+                          systemImage: capture.isRunning ? "stop.fill" : "play.fill")
+                }
+                .disabled(capture.state == .starting)
+
+                Toggle(isOn: Binding(get: { isOperating }, set: setOperating)) {
+                    Label("操作", systemImage: "cursorarrow.click")
+                }
+                .toggleStyle(.button)
+                .tint(.orange)
+                .help("ON のとき、プレビューにカーソルを入れると外部画面を直接操作できる。外部画面の端に押し当てるとメイン画面へ戻る")
+
+                group("ウィンドウ") {
+                    Button("送る", action: sendWindow)
+                        .help("ウィンドウの一覧を出し、選んだウィンドウを外部画面へ移す")
+                    Button("切り替え", action: cycleWindow)
+                        .help("外部画面にあるウィンドウを順番に前に出してアクティブにする")
+                }
+                .disabled(capture.selectedID == nil)
+            }
+
+            HStack(spacing: 12) {
+                // 読ませるだけのスクロールなら、操作モードに入らずに済むように
+                group("スクロール") {
+                    Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
+                        .help("外部画面の中央にあるウィンドウを上へスクロール")
+                    Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
+                        .help("外部画面の中央にあるウィンドウを下へスクロール")
+                }
+                // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
+                group("デスクトップ") {
+                    Button { switchSpace(toRight: false) } label: { Image(systemName: "chevron.left") }
+                        .help("外部画面のデスクトップを左へ切り替える")
+                    Button { switchSpace(toRight: true) } label: { Image(systemName: "chevron.right") }
+                        .help("外部画面のデスクトップを右へ切り替える")
+                }
+            }
+            .disabled(capture.selectedID == nil)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+
+    /// 見出し付きのボタンのまとまり。ControlGroup のボタンは、別のアプリがアクティブでも1回のクリックで効く
+    /// （ふつうの Button は1回目のクリックが Pultora をアクティブにするだけで終わる）
+    private func group(_ title: String, @ViewBuilder _ buttons: () -> some View) -> some View {
+        HStack(spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary).fixedSize()
+            ControlGroup { buttons() }.fixedSize()
+        }
     }
 
     private func setOperating(_ on: Bool) {
@@ -129,6 +143,11 @@ struct ContentView: View {
               let screen = windowController.window?.screen ?? NSScreen.main else { return }
         let name = capture.displays.first { $0.id == id }?.name ?? "外部画面"
         WindowPicker.show(on: screen, display: id, displayName: name)
+    }
+
+    private func cycleWindow() {
+        guard let id = capture.selectedID, ensureAccessibility() else { return }
+        if !WindowMover.cycleWindows(on: id) { NSSound.beep() }   // 外部画面のウィンドウが1つ以下
     }
 
     private func scroll(down: Bool) {
