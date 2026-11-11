@@ -16,7 +16,7 @@ struct ContentView: View {
                         onExitProgress: { exitProgress = $0 }) {
                 windowController.window = $0
             }
-            .frame(minWidth: 240, minHeight: 135)
+            .frame(minWidth: 360, minHeight: 135)   // 下のバーが収まる幅
             .overlay { statusOverlay }
             .overlay { modeOverlay }
             controls
@@ -24,13 +24,13 @@ struct ContentView: View {
         .task { await capture.start() }
     }
 
-    /// 上の段：Pultora 自身のこと（表示先、ウィンドウの大きさ、最前面）
+    /// 上の段：何を映しているか（表示先と、その開始・停止）と、このウィンドウを手前に出すか
     private var header: some View {
         HStack(spacing: 8) {
             Circle()
                 .fill(capture.isRunning ? Color.green : Color.secondary)
                 .frame(width: 8, height: 8)
-                .help(capture.isRunning ? "キャプチャ中" : "停止中")
+                .help(capture.isRunning ? "プレビュー中" : "停止中")
             Picker("表示先", selection: Binding(
                 get: { capture.selectedID },
                 set: { id in
@@ -44,87 +44,84 @@ struct ContentView: View {
                 }
             }
             .labelsHidden()
+            .help("プレビューする画面")
 
-            group("大きさ") {
-                Button { windowController.zoom(larger: false) } label: {
-                    Image(systemName: "arrow.down.right.and.arrow.up.left")
-                }
-                .help("このウィンドウを一段階小さくする")
-                .disabled(!windowController.canZoomOut)
-                Button { windowController.zoom(larger: true) } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                }
-                .help("このウィンドウを一段階大きくする")
-                .disabled(!windowController.canZoomIn)
+            Button {
+                Task { capture.isRunning ? await capture.stop() : await capture.start() }
+            } label: {
+                Label(capture.isRunning ? "停止" : "開始",
+                      systemImage: capture.isRunning ? "stop.fill" : "play.fill")
             }
+            .help(capture.isRunning ? "プレビューを止める" : "プレビューを始める")
+            .disabled(capture.state == .starting)
 
             Toggle(isOn: $windowController.isFloating) {
                 Label("最前面", systemImage: "pin")
             }
             .toggleStyle(.button)
+            .help("このウィンドウを、ほかのウィンドウより常に手前に出す")
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
     }
 
-    /// 下の段：外部画面への操作
+    /// 下のバー：Zoom の会議画面のように、アイコンの下に名前を出して1列に並べる。
+    /// 左から 直接操作 → ウィンドウ → スクロール → デスクトップ、右端にこのウィンドウの大きさ
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Button {
-                    Task { capture.isRunning ? await capture.stop() : await capture.start() }
-                } label: {
-                    Label(capture.isRunning ? "停止" : "開始",
-                          systemImage: capture.isRunning ? "stop.fill" : "play.fill")
+        let noDisplay = capture.selectedID == nil
+        return ClickThrough {
+            HStack(alignment: .top, spacing: 2) {   // まとまりの間は Spacer で空け、広いときは均等に散らす
+                BarItem("直接操作") {
+                    BarButton(name: "直接操作", symbol: "cursorarrow.click", isOn: isOperating,
+                              help: "ON のとき、プレビューにカーソルを入れると外部画面をそのままクリック・ドラッグできる。外部画面の端に押し当てるとメイン画面へ戻る") {
+                        setOperating(!isOperating)
+                    }
                 }
-                .disabled(capture.state == .starting)
-
-                Toggle(isOn: Binding(get: { isOperating }, set: setOperating)) {
-                    Label("操作", systemImage: "cursorarrow.click")
+                Spacer(minLength: 6)
+                BarItem("送る…") {
+                    BarButton(name: "ウィンドウを送る", symbol: "macwindow.on.rectangle",
+                              help: "ウィンドウの一覧を出し、選んだウィンドウを外部画面へ移す", action: sendWindow)
                 }
-                .toggleStyle(.button)
-                .tint(.orange)
-                .help("ON のとき、プレビューにカーソルを入れると外部画面を直接操作できる。外部画面の端に押し当てるとメイン画面へ戻る")
-
-                group("ウィンドウ") {
-                    Button("送る", action: sendWindow)
-                        .help("ウィンドウの一覧を出し、選んだウィンドウを外部画面へ移す")
-                    Button("切り替え", action: cycleWindow)
-                        .help("外部画面にあるウィンドウを順番に前に出してアクティブにする")
+                .disabled(noDisplay)
+                BarItem("切り替え") {
+                    BarButton(name: "ウィンドウを切り替え", symbol: "rectangle.2.swap",
+                              help: "外部画面にあるウィンドウを順番に前に出してアクティブにする", action: cycleWindow)
                 }
-                .disabled(capture.selectedID == nil)
-            }
-
-            HStack(spacing: 12) {
-                // 読ませるだけのスクロールなら、操作モードに入らずに済むように
-                group("スクロール") {
-                    Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
-                        .help("外部画面の中央にあるウィンドウを上へスクロール")
-                    Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
-                        .help("外部画面の中央にあるウィンドウを下へスクロール")
+                .disabled(noDisplay)
+                Spacer(minLength: 6)
+                // 読ませるだけのスクロールなら、直接操作に入らずに済むように
+                BarItem("スクロール") {
+                    BarButton(name: "上へスクロール", symbol: "chevron.up",
+                              help: "外部画面の中央にあるウィンドウを上へスクロール") { scroll(down: false) }
+                    BarButton(name: "下へスクロール", symbol: "chevron.down",
+                              help: "外部画面の中央にあるウィンドウを下へスクロール") { scroll(down: true) }
                 }
+                .disabled(noDisplay)
+                Spacer(minLength: 6)
                 // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
-                group("デスクトップ") {
-                    Button { switchSpace(toRight: false) } label: { Image(systemName: "chevron.left") }
-                        .help("外部画面のデスクトップを左へ切り替える")
-                    Button { switchSpace(toRight: true) } label: { Image(systemName: "chevron.right") }
-                        .help("外部画面のデスクトップを右へ切り替える")
+                BarItem("デスクトップ") {
+                    BarButton(name: "左のデスクトップ", symbol: "chevron.left",
+                              help: "外部画面のデスクトップを左へ切り替える") { switchSpace(toRight: false) }
+                    BarButton(name: "右のデスクトップ", symbol: "chevron.right",
+                              help: "外部画面のデスクトップを右へ切り替える") { switchSpace(toRight: true) }
+                }
+                .disabled(noDisplay)
+                Spacer(minLength: 6)
+                BarItem("大きさ") {
+                    BarButton(name: "縮小", symbol: "minus", help: "このウィンドウを一段階小さくする") {
+                        windowController.zoom(larger: false)
+                    }
+                    .disabled(!windowController.canZoomOut)
+                    BarButton(name: "拡大", symbol: "plus", help: "このウィンドウを一段階大きくする") {
+                        windowController.zoom(larger: true)
+                    }
+                    .disabled(!windowController.canZoomIn)
                 }
             }
-            .disabled(capture.selectedID == nil)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-    }
-
-    /// 見出し付きのボタンのまとまり。ControlGroup のボタンは、別のアプリがアクティブでも1回のクリックで効く
-    /// （ふつうの Button は1回目のクリックが Pultora をアクティブにするだけで終わる）
-    private func group(_ title: String, @ViewBuilder _ buttons: () -> some View) -> some View {
-        HStack(spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary).fixedSize()
-            ControlGroup { buttons() }.fixedSize()
-        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func setOperating(_ on: Bool) {
@@ -217,4 +214,64 @@ struct ContentView: View {
             .padding()
         }
     }
+}
+
+/// バーの1項目：ボタン（1つか2つ）の下に名前
+private struct BarItem<Buttons: View>: View {
+    let title: String
+    let buttons: Buttons
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: String, @ViewBuilder buttons: () -> Buttons) {
+        self.title = title
+        self.buttons = buttons()
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 0) { buttons }
+            Text(title).font(.system(size: 11)).foregroundStyle(isEnabled ? .secondary : .tertiary).fixedSize()
+        }
+        .frame(minWidth: 48)
+    }
+}
+
+/// アイコンだけのボタン。名前は読み上げとツールチップに使う
+private struct BarButton: View {
+    let name: String
+    let symbol: String
+    var isOn = false
+    let help: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .frame(width: 30, height: 24)
+                .foregroundStyle(isOn ? Color.white : isEnabled ? Color.primary : Color.secondary.opacity(0.5))
+                .background(isOn ? Color.orange : isHovered && isEnabled ? Color.primary.opacity(0.1) : .clear,
+                            in: .rect(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(name)
+        .help(help)
+    }
+}
+
+/// 中のボタンが、別のアプリがアクティブなときでも1回のクリックで効くようにする。
+/// （SwiftUI のふつうのボタンは、1回目のクリックが Pultora をアクティブにするだけで終わる）
+private struct ClickThrough<Content: View>: NSViewRepresentable {
+    @ViewBuilder let content: Content
+
+    final class Host: NSHostingView<Content> {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    func makeNSView(context: Context) -> Host { Host(rootView: content) }
+    func updateNSView(_ view: Host, context: Context) { view.rootView = content }
 }
