@@ -57,3 +57,13 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     let clamped = WindowController.scaled(CGRect(x: 1300, y: 600, width: 400, height: 290), toWidth: 900, in: visible)
     #expect(visible.contains(clamped))
 }
+
+@Test func zoomStateFollowsActualSize() {
+    let visible = CGRect(x: 0, y: 0, width: 1512, height: 949)
+    // 起動時に大きいサイズで復元された → 縮小できる状態
+    #expect(WindowController.sizes(of: CGRect(x: 0, y: 382, width: 900, height: 567), in: visible).isZoomed)
+    // 小さいまま → 拡大できる状態
+    #expect(!WindowController.sizes(of: CGRect(x: 0, y: 0, width: 400, height: 290), in: visible).isZoomed)
+    // 縦長で高さいっぱいまで広げた（横は 534 までしか広がらない）→ 縮小できる状態
+    #expect(WindowController.sizes(of: CGRect(x: 100, y: 0, width: 534, height: 949), in: visible).isZoomed)
+}

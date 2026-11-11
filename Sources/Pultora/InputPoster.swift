@@ -55,6 +55,24 @@ enum InputPoster {
         event.post(tap: .cghidEventTap)
     }
 
+    /// 外部画面の中央にあるウィンドウを、画面の高さの 1/3 ずつスクロールする。
+    /// スクロールはカーソルの下のウィンドウに届くので、カーソルを一瞬そこへ移して送り、すぐ戻す。
+    static func scroll(on display: CGDirectDisplayID, down: Bool) async {
+        guard let back = CGEvent(source: nil)?.location else { return }
+        let bounds = CGDisplayBounds(display)
+        let target = CGPoint(x: bounds.midX, y: bounds.midY)
+        moveCursor(to: target)
+        // ponytail: 1回の量は固定。押しっぱなしで続けたくなったら Button の buttonRepeatBehavior を使う
+        if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                               wheel1: Int32(bounds.height / 3) * (down ? -1 : 1), wheel2: 0, wheel3: 0) {
+            event.location = target
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
+            event.post(tap: .cghidEventTap)
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        moveCursor(to: back)
+    }
+
     /// 外部画面のデスクトップ（操作スペース）を左右に切り替える。
     /// ⌃← / ⌃→ はカーソルのある画面にだけ効くので、カーソルを一瞬その画面へ移してキーを送り、元の位置へ戻す。
     static func switchSpace(on display: CGDirectDisplayID, toRight: Bool) async {

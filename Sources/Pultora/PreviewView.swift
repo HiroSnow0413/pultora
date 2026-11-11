@@ -14,6 +14,7 @@ struct PreviewView: NSViewRepresentable {
     let layer: CALayer
     let display: CGDirectDisplayID?   // キャプチャ中のディスプレイ。停止中は nil
     let isOperating: Bool
+    let onExitProgress: (CGFloat) -> Void   // 端に押し当てている量（0〜1）
     let onWindow: (NSWindow?) -> Void
 
     func makeNSView(context: Context) -> HostView {
@@ -23,6 +24,7 @@ struct PreviewView: NSViewRepresentable {
         layer.masksToBounds = true
         layer.addSublayer(view.cursorLayer)
         view.onWindow = onWindow
+        view.onExitProgress = onExitProgress
         return view
     }
 
@@ -34,6 +36,7 @@ struct PreviewView: NSViewRepresentable {
 
     final class HostView: NSView {
         var onWindow: ((NSWindow?) -> Void)?
+        var onExitProgress: ((CGFloat) -> Void)?
         var display: CGDirectDisplayID?
         var isOperating = false
 
@@ -44,6 +47,7 @@ struct PreviewView: NSViewRepresentable {
         private var onSub = false              // カーソルがサブモニター上にいる
         private var lastSub = CGPoint.zero     // サブモニター上での最後の位置
         private var push = CGVector.zero
+        private var exitProgress: CGFloat = 0
         private var suppressEntry = false      // 戻した位置がプレビュー内だったとき、すぐ入り直さないため
         private var grab: (window: AXUIElement, offset: CGVector)?   // サブモニター上でつかんだウィンドウ
 
@@ -140,6 +144,7 @@ struct PreviewView: NSViewRepresentable {
                                                delta: CGFloat(cgEvent.getIntegerValueField(.mouseEventDeltaX)))
                 push.dy = InputPoster.edgePush(push.dy, position: location.y, min: sub.minY + 0.5, max: sub.maxY - 1.5,
                                                delta: CGFloat(cgEvent.getIntegerValueField(.mouseEventDeltaY)))
+                report(max(abs(push.dx), abs(push.dy)) / exitPush)
                 if abs(push.dx) >= exitPush || abs(push.dy) >= exitPush {
                     leaveSub(toward: CGVector(dx: abs(push.dx) >= exitPush ? (push.dx > 0 ? 1 : -1) : 0,
                                               dy: abs(push.dy) >= exitPush ? (push.dy > 0 ? 1 : -1) : 0))
@@ -172,6 +177,7 @@ struct PreviewView: NSViewRepresentable {
         private func leaveSub(toward direction: CGVector) {
             onSub = false
             push = .zero
+            report(0)
             guard let map = mapping(), let window, let screen = window.screen else { return }
             var point = InputPoster.previewPoint(for: lastSub, in: map.content, display: map.display)
             point.x += direction.dx * 16
@@ -192,6 +198,13 @@ struct PreviewView: NSViewRepresentable {
                 let cursor = CGEvent(source: nil)?.location ?? target
                 WindowMover.setOrigin(grab.window, CGPoint(x: cursor.x - grab.offset.dx, y: cursor.y - grab.offset.dy))
             }
+        }
+
+        private func report(_ progress: CGFloat) {
+            let progress = min(progress, 1)
+            guard progress != exitProgress else { return }
+            exitProgress = progress
+            onExitProgress?(progress)
         }
 
         private static func nearestEdge(of point: CGPoint, in rect: CGRect) -> CGVector {

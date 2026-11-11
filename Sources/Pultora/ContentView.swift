@@ -5,23 +5,20 @@ struct ContentView: View {
     @State private var windowController = WindowController()
     @State private var isOperating = false
     @State private var needsAccessibility = false
+    @State private var exitProgress: CGFloat = 0   // 外部画面の端に押し当てている量（1 でメイン画面へ戻る）
 
     var body: some View {
         VStack(spacing: 0) {
             header
             PreviewView(layer: capture.layer,
                         display: capture.isRunning ? capture.selectedID : nil,
-                        isOperating: isOperating) {
+                        isOperating: isOperating,
+                        onExitProgress: { exitProgress = $0 }) {
                 windowController.window = $0
             }
             .frame(minWidth: 240, minHeight: 135)
             .overlay { statusOverlay }
-            .overlay {
-                // 操作モード中はオレンジの枠で常に分かるようにする
-                Rectangle().strokeBorder(Color.orange, lineWidth: 3)
-                    .opacity(isOperating ? 1 : 0)
-                    .allowsHitTesting(false)
-            }
+            .overlay { modeOverlay }
             controls
         }
         .task { await capture.start() }
@@ -57,6 +54,18 @@ struct ContentView: View {
                 .fixedSize()
             }
             .help("外部画面のデスクトップを左右に切り替える")
+            .disabled(capture.selectedID == nil)
+
+            // 読ませるだけのスクロールなら、操作モードに入らずに済むように
+            HStack(spacing: 4) {
+                Text("スクロール").font(.caption).foregroundStyle(.secondary)
+                ControlGroup {
+                    Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
+                    Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
+                }
+                .fixedSize()
+            }
+            .help("外部画面の中央にあるウィンドウをスクロールする（操作モードにしなくてよい）")
             .disabled(capture.selectedID == nil)
         }
         .padding(.horizontal, 8)
@@ -110,10 +119,34 @@ struct ContentView: View {
         Task { await InputPoster.switchSpace(on: id, toRight: toRight) }
     }
 
+    private func scroll(down: Bool) {
+        guard let id = capture.selectedID, ensureAccessibility() else { return }
+        Task { await InputPoster.scroll(on: id, down: down) }
+    }
+
     /// マウスやキーの送信にはアクセシビリティ許可が要る。無ければシステムのダイアログを出す
     private func ensureAccessibility() -> Bool {
         needsAccessibility = !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         return !needsAccessibility
+    }
+
+    /// 操作中はオレンジの枠。外部画面の端に押し当てている間は青い枠と、メイン画面へ戻る案内を出す
+    private var modeOverlay: some View {
+        let leaving = exitProgress > 0.1
+        return ZStack {
+            Rectangle().strokeBorder(leaving ? Color.blue : Color.orange, lineWidth: 3)
+                .opacity(isOperating || leaving ? 1 : 0)
+            if leaving {
+                VStack(spacing: 6) {
+                    Text("このまま押すとメイン画面に戻ります")
+                    ProgressView(value: exitProgress).frame(width: 160)
+                }
+                .padding(10)
+                .background(.black.opacity(0.7), in: .rect(cornerRadius: 8))
+                .foregroundStyle(.white)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder

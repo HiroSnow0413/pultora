@@ -15,29 +15,40 @@ final class WindowController {
         didSet { applyLevel() }
     }
 
-    /// 大きく表示しているか。手でサイズを変えたときも、その大きさに合わせて切り替わる
+    /// 大きい方の表示か（ボタンの表示用）。起動時の復元や手でのリサイズの後も、実際の大きさから決める
     private(set) var isZoomed = false
 
-    @ObservationIgnored private var savedFrame: NSRect?   // 拡大ボタンで広げる前の位置・サイズ
+    @ObservationIgnored private var restore: (frame: NSRect, zoomedWidth: CGFloat)?   // 拡大ボタンで広げる前の位置・サイズ
     @ObservationIgnored private var resizeObserver: NSObjectProtocol?
 
     // ponytail: 大小の横幅は固定値。設定画面が要るようになったら UserDefaults に出す
-    private let normalWidth: CGFloat = 400
-    private let zoomedWidth: CGFloat = 900
+    nonisolated static let normalWidth: CGFloat = 400
+    nonisolated static let zoomedWidth: CGFloat = 900
 
     func toggleZoom() {
         guard let window, let screen = window.screen else { return }
-        let frame: NSRect
-        if isZoomed {
-            // 拡大ボタンで広げたなら元に戻す。手で広げたなら標準の大きさへ
-            frame = savedFrame ?? Self.scaled(window.frame, toWidth: normalWidth, in: screen.visibleFrame)
-            savedFrame = nil
-        } else {
-            savedFrame = window.frame
-            frame = Self.scaled(window.frame, toWidth: zoomedWidth, in: screen.visibleFrame)
+        if window.styleMask.contains(.fullScreen) {   // 緑のボタンでフルスクリーンにしていたら、まずそれを解く
+            window.toggleFullScreen(nil)
+            return
         }
-        isZoomed.toggle()
-        window.setFrame(frame, display: true, animate: true)
+        let sizes = Self.sizes(of: window.frame, in: screen.visibleFrame)
+        if sizes.isZoomed {
+            // 拡大ボタンで広げたままなら元の位置・サイズへ。手で大きさを変えていたら小さい方へ
+            let target = restore.flatMap { abs(window.frame.width - $0.zoomedWidth) < 2 ? $0.frame : nil } ?? sizes.small
+            restore = nil
+            window.setFrame(target, display: true, animate: true)
+        } else {
+            let before = window.frame
+            window.setFrame(sizes.large, display: true, animate: true)
+            restore = (before, window.frame.width)
+        }
+    }
+
+    /// 今の枠から、小さい方・大きい方の枠と、いまどちらに近いかを求める。
+    nonisolated static func sizes(of frame: NSRect, in visible: NSRect) -> (small: NSRect, large: NSRect, isZoomed: Bool) {
+        let small = scaled(frame, toWidth: normalWidth, in: visible)
+        let large = scaled(frame, toWidth: zoomedWidth, in: visible)
+        return (small, large, abs(frame.width - large.width) < abs(frame.width - small.width))
     }
 
     /// 縦横比と左上の位置を保ったまま横幅を変える。画面の表示可能領域からはみ出さない。
@@ -51,19 +62,22 @@ final class WindowController {
         return frame
     }
 
-    /// 手でサイズを変え終えたら、大小どちらに近いかでボタンの状態を合わせる
+    /// サイズが変わるたび（手でのリサイズ、ボタン、システムによる変更のどれでも）ボタンの表示を合わせる
     private func observeResize() {
         resizeObserver.map(NotificationCenter.default.removeObserver)
         resizeObserver = nil
         guard let window else { return }
+        updateState()
         resizeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main
+            forName: NSWindow.didResizeNotification, object: window, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, let window = self.window else { return }
-                self.isZoomed = window.frame.width >= (self.normalWidth + self.zoomedWidth) / 2
-            }
+            MainActor.assumeIsolated { self?.updateState() }
         }
+    }
+
+    private func updateState() {
+        guard let window, let screen = window.screen else { return }
+        isZoomed = Self.sizes(of: window.frame, in: screen.visibleFrame).isZoomed
     }
 
     private func applyLevel() {
