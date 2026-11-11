@@ -55,18 +55,6 @@ struct ContentView: View {
             }
             .help("外部画面のデスクトップを左右に切り替える")
             .disabled(capture.selectedID == nil)
-
-            // 読ませるだけのスクロールなら、操作モードに入らずに済むように
-            HStack(spacing: 4) {
-                Text("スクロール").font(.caption).foregroundStyle(.secondary)
-                ControlGroup {
-                    Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
-                    Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
-                }
-                .fixedSize()
-            }
-            .help("外部画面の中央にあるウィンドウをスクロールする（操作モードにしなくてよい）")
-            .disabled(capture.selectedID == nil)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -88,6 +76,16 @@ struct ContentView: View {
             .toggleStyle(.button)
             .tint(.orange)
             .help("ON のとき、プレビューにカーソルを入れると外部画面を直接操作できる。外部画面の端に押し当てるとメイン画面へ戻る")
+
+            // 読ませるだけのスクロールなら、操作モードに入らずに済むように
+            ControlGroup {
+                Button { scroll(down: false) } label: { Image(systemName: "chevron.up") }
+                    .help("外部画面の中央にあるウィンドウを上へスクロール（操作モードにしなくてよい）")
+                Button { scroll(down: true) } label: { Image(systemName: "chevron.down") }
+                    .help("外部画面の中央にあるウィンドウを下へスクロール（操作モードにしなくてよい）")
+            }
+            .fixedSize()
+            .disabled(capture.selectedID == nil)
 
             Spacer()
 
