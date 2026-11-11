@@ -44,6 +44,13 @@ struct ContentView: View {
             }
             .labelsHidden()
 
+            Button(action: sendWindow) {
+                Label("ウィンドウを送る", systemImage: "macwindow.on.rectangle")
+            }
+            .fixedSize()
+            .help("ウィンドウの一覧を出し、選んだウィンドウを外部画面へ移す")
+            .disabled(capture.selectedID == nil)
+
             // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
             HStack(spacing: 4) {
                 Text("デスクトップ").font(.caption).foregroundStyle(.secondary)
@@ -115,6 +122,13 @@ struct ContentView: View {
     private func switchSpace(toRight: Bool) {
         guard let id = capture.selectedID, ensureAccessibility() else { return }
         Task { await InputPoster.switchSpace(on: id, toRight: toRight) }
+    }
+
+    private func sendWindow() {
+        guard let id = capture.selectedID, ensureAccessibility(),
+              let screen = windowController.window?.screen ?? NSScreen.main else { return }
+        let name = capture.displays.first { $0.id == id }?.name ?? "外部画面"
+        WindowPicker.show(on: screen, display: id, displayName: name)
     }
 
     private func scroll(down: Bool) {

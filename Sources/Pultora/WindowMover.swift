@@ -13,6 +13,16 @@ enum WindowMover {
         return (window as! AXUIElement)
     }
 
+    /// 一覧で選んだウィンドウ（アプリと位置・大きさ）に当たるウィンドウ。見つからなければタイトルで探す。
+    static func window(pid: pid_t, frame: CGRect, title: String) -> AXUIElement? {
+        guard let windows = value(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+        let close = { (a: CGFloat, b: CGFloat) in abs(a - b) < 2 }
+        return windows.first { w in
+            self.frame(of: w).map { close($0.minX, frame.minX) && close($0.minY, frame.minY)
+                && close($0.width, frame.width) && close($0.height, frame.height) } ?? false
+        } ?? windows.first { !title.isEmpty && value($0, kAXTitleAttribute) as? String == title }
+    }
+
     static func frame(of window: AXUIElement) -> CGRect? {
         guard let position = value(window, kAXPositionAttribute), let size = value(window, kAXSizeAttribute) else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
@@ -48,6 +58,19 @@ enum WindowMover {
         setOrigin(window, CGPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
         AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         NSRunningApplication(processIdentifier: pid(of: window))?.activate()
+    }
+
+    /// ディスプレイの、メニューバーと Dock を除いた領域（CG 座標）。
+    @MainActor static func visibleFrame(of display: CGDirectDisplayID) -> CGRect? {
+        NSScreen.screens.first { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == display }
+            .map { cgRect($0.visibleFrame) }
+    }
+
+    // AppKit のスクリーン座標（左下原点）→ CG（メイン画面左上原点）
+    @MainActor private static var mainHeight: CGFloat { NSScreen.screens.first?.frame.maxY ?? 0 }
+    @MainActor static func cgPoint(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: mainHeight - p.y) }
+    @MainActor static func cgRect(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX, y: mainHeight - r.maxY, width: r.width, height: r.height)
     }
 
     private static func pid(of element: AXUIElement) -> pid_t {

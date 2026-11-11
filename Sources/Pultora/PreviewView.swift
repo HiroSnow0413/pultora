@@ -183,8 +183,8 @@ struct PreviewView: NSViewRepresentable {
             point.x += direction.dx * 16
             point.y -= direction.dy * 16                  // view は上が +y、CG は下が +y
             suppressEntry = map.content.contains(point)   // 画面端で押し戻されてプレビュー内に落ちた場合
-            let visible = Self.cgRect(screen.frame)
-            let screenPoint = Self.cgPoint(window.convertPoint(toScreen: convert(point, to: nil)))
+            let visible = WindowMover.cgRect(screen.frame)
+            let screenPoint = WindowMover.cgPoint(window.convertPoint(toScreen: convert(point, to: nil)))
             let target = CGPoint(x: min(max(screenPoint.x, visible.minX), visible.maxX - 1),
                                  y: min(max(screenPoint.y, visible.minY), visible.maxY - 1))
             InputPoster.moveCursor(to: target)
@@ -215,13 +215,6 @@ struct PreviewView: NSViewRepresentable {
             return edges.min { $0.0 < $1.0 }!.1
         }
 
-        // AppKit のスクリーン座標（左下原点）→ CG（メイン画面左上原点）
-        private static var mainHeight: CGFloat { NSScreen.screens.first?.frame.maxY ?? 0 }
-        private static func cgPoint(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: mainHeight - p.y) }
-        private static func cgRect(_ r: CGRect) -> CGRect {
-            CGRect(x: r.minX, y: mainHeight - r.maxY, width: r.width, height: r.height)
-        }
-
         // MARK: 右クリックでメイン画面へ移す（操作モード OFF のとき）
 
         override func menu(for event: NSEvent) -> NSMenu? {
@@ -245,7 +238,7 @@ struct PreviewView: NSViewRepresentable {
         @objc private func moveToMain(_ item: NSMenuItem) {
             guard let object = item.representedObject, CFGetTypeID(object as CFTypeRef) == AXUIElementGetTypeID(),
                   let screen = window?.screen else { return }
-            WindowMover.place(object as! AXUIElement, in: Self.cgRect(screen.visibleFrame))
+            WindowMover.place(object as! AXUIElement, in: WindowMover.cgRect(screen.visibleFrame))
         }
     }
 }
