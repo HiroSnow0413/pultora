@@ -54,4 +54,28 @@ enum InputPoster {
         event.setIntegerValueField(.eventSourceUserData, value: marker)
         event.post(tap: .cghidEventTap)
     }
+
+    /// 外部画面のデスクトップ（操作スペース）を左右に切り替える。
+    /// ⌃← / ⌃→ はカーソルのある画面にだけ効くので、カーソルを一瞬その画面へ移してキーを送り、元の位置へ戻す。
+    static func switchSpace(on display: CGDirectDisplayID, toRight: Bool) async {
+        guard let back = CGEvent(source: nil)?.location else { return }
+        let bounds = CGDisplayBounds(display)
+        moveCursor(to: CGPoint(x: bounds.midX, y: bounds.midY))
+        try? await Task.sleep(for: .milliseconds(50))
+
+        let control: CGKeyCode = 59, arrow: CGKeyCode = toRight ? 124 : 123
+        // 実際の矢印キーは fn・テンキーのフラグ付きで届く。同じ形にしないとショートカットとして扱われないことがある
+        let arrowFlags: CGEventFlags = [.maskControl, .maskSecondaryFn, .maskNumericPad]
+        let keys: [(CGKeyCode, Bool, CGEventFlags)] = [
+            (control, true, .maskControl), (arrow, true, arrowFlags), (arrow, false, arrowFlags), (control, false, []),
+        ]
+        for (key, down, flags) in keys {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else { continue }
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
+            event.post(tap: .cghidEventTap)
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        moveCursor(to: back)
+    }
 }

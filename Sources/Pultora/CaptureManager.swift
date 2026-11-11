@@ -25,11 +25,12 @@ final class CaptureManager {
     let layer = CALayer()
 
     @ObservationIgnored private var stream: SCStream?
+    @ObservationIgnored private var config: SCStreamConfiguration?
     @ObservationIgnored private let sink: FrameSink
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
 
-    // ponytail: 15fps 固定。30fps 切替は必要になったら SCStream.updateConfiguration で足す
-    private let fps: Int32 = 15
+    /// 操作中は 60fps にして遅れを減らす。カーソルはプレビュー側ですぐ描くので、映像からは消す（遅れて二重に見えるため）
+    @ObservationIgnored private var isOperating = false
 
     init() {
         layer.contentsGravity = .resizeAspect   // アスペクト比維持（余白は黒）
@@ -85,13 +86,13 @@ final class CaptureManager {
             let scale = CGFloat(filter.pointPixelScale)
             config.width = Int(filter.contentRect.width * scale)
             config.height = Int(filter.contentRect.height * scale)
-            config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
-            config.showsCursor = true
+            applyMode(to: config)
 
             let stream = SCStream(filter: filter, configuration: config, delegate: sink)
             try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sink.queue)
             try await stream.startCapture()
             self.stream = stream
+            self.config = config
             needsPermission = false
             state = .running
         } catch {
@@ -106,6 +107,18 @@ final class CaptureManager {
         try? await stream.stopCapture()
         layer.contents = nil
         state = .idle
+    }
+
+    func setOperating(_ on: Bool) async {
+        isOperating = on
+        guard let stream, let config else { return }
+        applyMode(to: config)
+        try? await stream.updateConfiguration(config)
+    }
+
+    private func applyMode(to config: SCStreamConfiguration) {
+        config.minimumFrameInterval = CMTime(value: 1, timescale: isOperating ? 60 : 15)
+        config.showsCursor = !isOperating
     }
 
     func restartIfRunning() async {

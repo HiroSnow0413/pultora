@@ -8,6 +8,7 @@ import SwiftUI
 ///   そこから先のクリック・ドラッグ・スクロールは普通のマウス操作として届く。
 /// - サブモニターの端にカーソルを押し当てると、プレビューのすぐ外（メイン画面）へ戻る。
 ///   ウィンドウをつかんだままなら、ウィンドウも一緒にメイン画面へ移す。
+/// - 操作中のカーソルはプレビューに直接描く。映像に映るカーソルを待つと遅れて見えるため。
 /// - 操作モード OFF のときは、プレビュー上のウィンドウを右クリックでメイン画面へ移せる。
 struct PreviewView: NSViewRepresentable {
     let layer: CALayer
@@ -19,6 +20,8 @@ struct PreviewView: NSViewRepresentable {
         let view = HostView()
         view.layer = layer        // layer-hosting：view のサイズにレイヤーが追従する
         view.wantsLayer = true
+        layer.masksToBounds = true
+        layer.addSublayer(view.cursorLayer)
         view.onWindow = onWindow
         return view
     }
@@ -26,6 +29,7 @@ struct PreviewView: NSViewRepresentable {
     func updateNSView(_ view: HostView, context: Context) {
         view.display = display
         view.isOperating = isOperating
+        if !isOperating || display == nil { view.cursorLayer.isHidden = true }
     }
 
     final class HostView: NSView {
@@ -42,6 +46,14 @@ struct PreviewView: NSViewRepresentable {
         private var push = CGVector.zero
         private var suppressEntry = false      // 戻した位置がプレビュー内だったとき、すぐ入り直さないため
         private var grab: (window: AXUIElement, offset: CGVector)?   // サブモニター上でつかんだウィンドウ
+
+        let cursorLayer: CALayer = {
+            let layer = CALayer()
+            layer.actions = ["position": NSNull(), "bounds": NSNull(), "anchorPoint": NSNull(),
+                             "contents": NSNull(), "hidden": NSNull()]
+            layer.isHidden = true
+            return layer
+        }()
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -103,9 +115,14 @@ struct PreviewView: NSViewRepresentable {
         }
 
         private func track(_ event: NSEvent) {
-            guard let id = display, !InputPoster.isOwn(event), let cgEvent = event.cgEvent else { return }
+            guard let id = display, let cgEvent = event.cgEvent else { return }
             let location = cgEvent.location
             let sub = CGDisplayBounds(id)
+            showCursor(at: sub.contains(location) ? location : nil)
+            if InputPoster.isOwn(event) {
+                if !sub.contains(location) { onSub = false }   // 自分で戻した（デスクトップ切替のあとなど）
+                return
+            }
 
             if event.type == .leftMouseDown {
                 grab = nil
@@ -131,6 +148,24 @@ struct PreviewView: NSViewRepresentable {
                 // 隣り合う辺を越えて、サブモニターから物理的に出た
                 leaveSub(toward: Self.nearestEdge(of: lastSub, in: sub))
             }
+        }
+
+        /// サブモニター上のカーソルを、プレビューの対応する位置に今の形のまま描く。
+        private func showCursor(at location: CGPoint?) {
+            guard isOperating, let location, let map = mapping() else {
+                cursorLayer.isHidden = true
+                return
+            }
+            let cursor = NSCursor.currentSystem ?? .arrow
+            let image = cursor.image
+            cursorLayer.contentsScale = image.recommendedLayerContentsScale(window?.backingScaleFactor ?? 2)
+            cursorLayer.contents = image.layerContents(forContentsScale: cursorLayer.contentsScale)
+            cursorLayer.bounds = CGRect(origin: .zero, size: image.size)
+            // hotSpot は画像の左上原点。レイヤーは左下原点
+            cursorLayer.anchorPoint = CGPoint(x: cursor.hotSpot.x / image.size.width,
+                                              y: 1 - cursor.hotSpot.y / image.size.height)
+            cursorLayer.position = InputPoster.previewPoint(for: location, in: map.content, display: map.display)
+            cursorLayer.isHidden = false
         }
 
         /// サブモニター上の最後の位置に対応する、プレビューのすぐ外側へカーソルを戻す。

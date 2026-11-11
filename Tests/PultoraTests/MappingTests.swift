@@ -42,3 +42,18 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     #expect(InputPoster.edgePush(0, position: 2000, min: 1512, max: 3431, delta: 50) == 0)      // 端でなければ溜めない
     #expect(InputPoster.edgePush(-10, position: 1512, min: 1512, max: 3431, delta: -20) == -30) // 左端で左へ
 }
+
+@Test func zoomKeepsTopLeftAndAspect() {
+    let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
+    let small = CGRect(x: 100, y: 500, width: 400, height: 290)
+    let big = WindowController.scaled(small, toWidth: 900, in: visible)
+    #expect(big.width == 900)
+    #expect(abs(big.height - 652.5) < 0.01)
+    #expect(big.minX == 100 && big.maxY == small.maxY)   // 左上は動かない
+    // 手で広げた大きな窓を標準の大きさへ縮める
+    let back = WindowController.scaled(CGRect(x: 50, y: 0, width: 1200, height: 870), toWidth: 400, in: visible)
+    #expect(back.width == 400 && abs(back.height - 290) < 0.01 && back.maxY == 870)
+    // 画面からはみ出す分は縮めて収める
+    let clamped = WindowController.scaled(CGRect(x: 1300, y: 600, width: 400, height: 290), toWidth: 900, in: visible)
+    #expect(visible.contains(clamped))
+}

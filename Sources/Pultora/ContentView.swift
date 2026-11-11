@@ -46,6 +46,18 @@ struct ContentView: View {
                 }
             }
             .labelsHidden()
+
+            // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
+            HStack(spacing: 4) {
+                Text("デスクトップ").font(.caption).foregroundStyle(.secondary)
+                ControlGroup {
+                    Button { switchSpace(toRight: false) } label: { Image(systemName: "chevron.left") }
+                    Button { switchSpace(toRight: true) } label: { Image(systemName: "chevron.right") }
+                }
+                .fixedSize()
+            }
+            .help("外部画面のデスクトップを左右に切り替える")
+            .disabled(capture.selectedID == nil)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -88,10 +100,20 @@ struct ContentView: View {
     }
 
     private func setOperating(_ on: Bool) {
-        // 入力の送信にはアクセシビリティ許可が要る。無ければシステムのダイアログを出して OFF のまま
-        let trusted = !on || AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-        needsAccessibility = !trusted
-        isOperating = on && trusted
+        guard !on || ensureAccessibility() else { return }
+        isOperating = on
+        Task { await capture.setOperating(on) }
+    }
+
+    private func switchSpace(toRight: Bool) {
+        guard let id = capture.selectedID, ensureAccessibility() else { return }
+        Task { await InputPoster.switchSpace(on: id, toRight: toRight) }
+    }
+
+    /// マウスやキーの送信にはアクセシビリティ許可が要る。無ければシステムのダイアログを出す
+    private func ensureAccessibility() -> Bool {
+        needsAccessibility = !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        return !needsAccessibility
     }
 
     @ViewBuilder
@@ -99,7 +121,7 @@ struct ContentView: View {
         switch capture.state {
         case .running where needsAccessibility:
             VStack(spacing: 8) {
-                Text("操作モードにはアクセシビリティの許可が必要です").multilineTextAlignment(.center)
+                Text("外部画面の操作にはアクセシビリティの許可が必要です").multilineTextAlignment(.center)
                 Button("システム設定を開く") {
                     NSWorkspace.shared.open(URL(string:
                         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
