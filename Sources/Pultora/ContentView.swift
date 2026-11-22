@@ -30,7 +30,7 @@ struct ContentView: View {
             Circle()
                 .fill(capture.isRunning ? Color.green : Color.secondary)
                 .frame(width: 8, height: 8)
-                .help(capture.isRunning ? "プレビュー中" : "停止中")
+                .help(LocalizedStringKey(capture.isRunning ? "プレビュー中" : "停止中"))
             Picker("表示先", selection: Binding(
                 get: { capture.selectedID },
                 set: { id in
@@ -39,7 +39,7 @@ struct ContentView: View {
                 }
             )) {
                 ForEach(capture.displays) { display in
-                    Text(display.isMain ? "\(display.name)（メイン）" : display.name)
+                    (display.isMain ? Text("\(display.name)（メイン）") : Text(display.name))
                         .tag(Optional(display.id))
                 }
             }
@@ -49,10 +49,10 @@ struct ContentView: View {
             Button {
                 Task { capture.isRunning ? await capture.stop() : await capture.start() }
             } label: {
-                Label(capture.isRunning ? "停止" : "開始",
+                Label(LocalizedStringKey(capture.isRunning ? "停止" : "開始"),
                       systemImage: capture.isRunning ? "stop.fill" : "play.fill")
             }
-            .help(capture.isRunning ? "プレビューを止める" : "プレビューを始める")
+            .help(LocalizedStringKey(capture.isRunning ? "プレビューを止める" : "プレビューを始める"))
             .disabled(capture.state == .starting)
 
             Toggle(isOn: $windowController.isFloating) {
@@ -131,13 +131,13 @@ struct ContentView: View {
     private func showSpaces() {
         guard let id = capture.selectedID, ensureAccessibility(),
               let screen = windowController.window?.screen ?? NSScreen.main else { return }
-        SpacePicker.show(on: screen, display: id, displayName: capture.displays.first { $0.id == id }?.name ?? "外部画面")
+        SpacePicker.show(on: screen, display: id, displayName: capture.displays.first { $0.id == id }?.name ?? String(localized: "外部画面"))
     }
 
     private func sendWindow() {
         guard let id = capture.selectedID, ensureAccessibility(),
               let screen = windowController.window?.screen ?? NSScreen.main else { return }
-        let name = capture.displays.first { $0.id == id }?.name ?? "外部画面"
+        let name = capture.displays.first { $0.id == id }?.name ?? String(localized: "外部画面")
         WindowPicker.show(on: screen, display: id, displayName: name)
     }
 
@@ -217,11 +217,11 @@ struct ContentView: View {
 
 /// バーの1項目：ボタン（1つか2つ）の下に名前
 private struct BarItem<Buttons: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let buttons: Buttons
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ title: String, @ViewBuilder buttons: () -> Buttons) {
+    init(_ title: LocalizedStringKey, @ViewBuilder buttons: () -> Buttons) {
         self.title = title
         self.buttons = buttons()
     }
@@ -237,10 +237,10 @@ private struct BarItem<Buttons: View>: View {
 
 /// アイコンだけのボタン。名前は読み上げとツールチップに使う
 private struct BarButton: View {
-    let name: String
+    let name: LocalizedStringKey
     let symbol: String
     var isOn = false
-    let help: String
+    let help: LocalizedStringKey
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false

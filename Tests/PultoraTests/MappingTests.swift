@@ -61,7 +61,7 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
 @Test func zoomStepsThroughWidths() {
     let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
     let zoomed = { (w: CGFloat, h: CGFloat, larger: Bool) in
-        WindowController.zoomed(CGRect(x: 0, y: 0, width: w, height: h), larger: larger, in: visible)?.width
+        WindowController.zoomed(CGRect(x: 0, y: 0, width: w, height: h), larger: larger, in: visible, step: 160)?.width
     }
     #expect(zoomed(400, 330, true) == 560)
     #expect(zoomed(400, 330, false) == nil)          // いちばん小さい段階
@@ -74,6 +74,8 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     // 縦長で高さいっぱいまで広げた → これ以上は大きくできないが、縮めることはできる
     #expect(zoomed(534, 944, true) == nil)
     #expect(zoomed(534, 944, false) == 400)
+    // 設定で刻みを 80pt にしたとき
+    #expect(WindowController.zoomed(CGRect(x: 0, y: 0, width: 400, height: 330), larger: true, in: visible, step: 80)?.width == 480)
 }
 
 @Test func smoothScrollSendsExactTotalAndSlowsDown() {

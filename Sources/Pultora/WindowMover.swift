@@ -33,9 +33,10 @@ enum WindowMover {
 
     /// メニューに出す名前。例：「Safari」の「Apple」
     static func label(of window: AXUIElement) -> String {
-        let app = NSRunningApplication(processIdentifier: pid(of: window))?.localizedName ?? "アプリ"
+        let app = NSRunningApplication(processIdentifier: pid(of: window))?.localizedName ?? String(localized: "アプリ")
         let title = (value(window, kAXTitleAttribute) as? String) ?? ""
-        return title.isEmpty ? "「\(app)」のウィンドウ" : "「\(app)」の「\(title.prefix(30))」"
+        let short = String(title.prefix(30))
+        return title.isEmpty ? String(localized: "「\(app)」のウィンドウ") : String(localized: "「\(app)」の「\(short)」")
     }
 
     static func setOrigin(_ window: AXUIElement, _ origin: CGPoint) {

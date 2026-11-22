@@ -85,8 +85,8 @@ final class OverlayPicker {
 /// 「送る…」：外部画面以外にあるウィンドウを一覧にし、選んだものを外部画面へ移す。
 enum WindowPicker {
     @MainActor static func show(on screen: NSScreen, display: CGDirectDisplayID, displayName: String) {
-        OverlayPicker.show(on: screen, title: "「\(displayName)」に送るウィンドウを選んでください",
-                           emptyText: "送れるウィンドウがありません") { picker in
+        OverlayPicker.show(on: screen, title: String(localized: "「\(displayName)」に送るウィンドウを選んでください"),
+                           emptyText: String(localized: "送れるウィンドウがありません")) { picker in
             await load(into: picker, display: display)
         }
     }

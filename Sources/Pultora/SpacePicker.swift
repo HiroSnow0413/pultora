@@ -6,15 +6,17 @@ import ScreenCaptureKit
 enum SpacePicker {
     @MainActor static func show(on screen: NSScreen, display: CGDirectDisplayID, displayName: String) {
         guard let (spaces, current) = Spaces.list(on: display), !spaces.isEmpty else { NSSound.beep(); return }
-        OverlayPicker.show(on: screen, title: "「\(displayName)」に映す画面を選んでください",
-                           emptyText: "画面がありません") { picker in
+        OverlayPicker.show(on: screen, title: String(localized: "「\(displayName)」に映す画面を選んでください"),
+                           emptyText: String(localized: "画面がありません")) { picker in
             var number = 0
             picker.items = spaces.map { space in
                 if space.isDesktop { number += 1 }
                 let isCurrent = space.id == current
-                let name = space.isDesktop ? "画面 \(number)" : "フルスクリーン：\(space.apps.first ?? "アプリ")"
-                return OverlayPicker.Item(id: space.id, label: isCurrent ? "\(name)（いま映っている）" : name,
-                                          detail: space.apps.isEmpty ? "ウィンドウなし" : space.apps.joined(separator: "、"),
+                let app = space.apps.first ?? String(localized: "アプリ")
+                let name = space.isDesktop ? String(localized: "画面 \(number)") : String(localized: "フルスクリーン：\(app)")
+                return OverlayPicker.Item(id: space.id, label: isCurrent ? String(localized: "\(name)（いま映っている）") : name,
+                                          detail: space.apps.isEmpty ? String(localized: "ウィンドウなし")
+                                                                     : space.apps.formatted(.list(type: .and, width: .narrow)),
                                           isCurrent: isCurrent) {
                     if !isCurrent { Task { await Spaces.show(space, on: display) } }
                 }

@@ -10,6 +10,8 @@ struct PultoraApp: App {
         }
         .defaultSize(width: 400, height: 330)
         .windowResizability(.contentMinSize)
+
+        Settings { SettingsView() }
     }
 }
 

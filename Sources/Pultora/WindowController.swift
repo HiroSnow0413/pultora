@@ -25,22 +25,20 @@ final class WindowController {
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
-    // ponytail: 段階は固定値。設定画面が要るようになったら UserDefaults に出す
-    /// 拡大・縮小ボタンで切り替える横幅（pt）。いちばん上の次は画面いっぱい
-    nonisolated static let widths: [CGFloat] = [400, 560, 720, 900, 1200]
-
     func zoom(larger: Bool) {
         guard let window, let screen = window.screen else { return }
         if window.styleMask.contains(.fullScreen) {   // 緑のボタンでフルスクリーンにしていたら、縮小で解く
             if !larger { window.toggleFullScreen(nil) }
             return
         }
-        guard let frame = Self.zoomed(window.frame, larger: larger, in: screen.visibleFrame) else { return }
+        guard let frame = Self.zoomed(window.frame, larger: larger, in: screen.visibleFrame, step: Prefs.zoomStep) else { return }
         window.setFrame(frame, display: true, animate: true)
     }
 
-    /// 一段階大きく（小さく）した枠。手で中途半端な大きさにしていたら、次の段階へ合わせる。もう変えられなければ nil
-    nonisolated static func zoomed(_ frame: NSRect, larger: Bool, in visible: NSRect) -> NSRect? {
+    /// 一段階大きく（小さく）した枠。段階は 400pt から step 刻みの横幅で、いちばん上の次は画面いっぱい。
+    /// 手で中途半端な大きさにしていたら、次の段階へ合わせる。もう変えられなければ nil
+    nonisolated static func zoomed(_ frame: NSRect, larger: Bool, in visible: NSRect, step: CGFloat) -> NSRect? {
+        let widths = Array(stride(from: 400, through: max(400, visible.width), by: max(step, 10)))
         let width = larger ? widths.first { $0 > frame.width + 1 } ?? visible.width
                            : widths.last { $0 < frame.width - 1 }
         guard let width else { return nil }
@@ -65,8 +63,9 @@ final class WindowController {
         observers = []
         guard let window else { return }
         updateState()
-        observers = [NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification].map {
-            NotificationCenter.default.addObserver(forName: $0, object: window, queue: .main) { [weak self] _ in
+        // 設定で刻みを変えたときも
+        observers = [NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification, UserDefaults.didChangeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: $0 == UserDefaults.didChangeNotification ? nil : window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateState() }
             }
         }
@@ -75,8 +74,8 @@ final class WindowController {
     private func updateState() {
         guard let window, let visible = window.screen?.visibleFrame else { return }
         let full = window.styleMask.contains(.fullScreen)
-        canZoomIn = !full && Self.zoomed(window.frame, larger: true, in: visible) != nil
-        canZoomOut = full || Self.zoomed(window.frame, larger: false, in: visible) != nil
+        canZoomIn = !full && Self.zoomed(window.frame, larger: true, in: visible, step: Prefs.zoomStep) != nil
+        canZoomOut = full || Self.zoomed(window.frame, larger: false, in: visible, step: Prefs.zoomStep) != nil
     }
 
     /// ウィンドウが外部画面にあれば、メイン画面（メニューバーのある画面）の中央へ移す。起動時と、Dock から開き直したときに呼ぶ。

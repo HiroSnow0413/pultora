@@ -40,8 +40,7 @@ struct PreviewView: NSViewRepresentable {
         var display: CGDirectDisplayID?
         var isOperating = false
 
-        /// 端に押し当てた量がこれを超えたらメイン画面へ戻す（pt）。小さいとメニューバーへ素早く動かしただけで戻ってしまう
-        private let exitPush: CGFloat = 60
+        private var exitPush: CGFloat { Prefs.exitPush }   // 設定の「メイン画面に戻る引っかかり」
 
         private var monitors: [Any] = []
         private var onSub = false              // カーソルがサブモニター上にいる
@@ -222,12 +221,12 @@ struct PreviewView: NSViewRepresentable {
             guard !isOperating, let map = mapping(), map.content.contains(point) else { return nil }
             let menu = NSMenu()
             guard AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) else {
-                menu.addItem(withTitle: "ウィンドウを動かすにはアクセシビリティの許可が必要です", action: nil, keyEquivalent: "")
+                menu.addItem(withTitle: String(localized: "ウィンドウを動かすにはアクセシビリティの許可が必要です"), action: nil, keyEquivalent: "")
                 return menu
             }
             guard let target = WindowMover.window(at: InputPoster.displayPoint(for: point, in: map.content, display: map.display))
             else { return nil }
-            let item = NSMenuItem(title: "\(WindowMover.label(of: target))をメイン画面に移動",
+            let item = NSMenuItem(title: String(localized: "\(WindowMover.label(of: target))をメイン画面に移動"),
                                   action: #selector(moveToMain(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = target

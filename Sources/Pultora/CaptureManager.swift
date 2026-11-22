@@ -64,7 +64,7 @@ final class CaptureManager {
         if wasCapturing {
             Task {
                 await stop()
-                state = .error("ディスプレイが切断されました")
+                state = .error(String(localized: "ディスプレイが切断されました"))
             }
         }
     }
@@ -75,7 +75,7 @@ final class CaptureManager {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first(where: { $0.displayID == id }) else {
-                state = .error("ディスプレイが見つかりません")
+                state = .error(String(localized: "ディスプレイが見つかりません"))
                 return
             }
             // 自分のウィンドウは映さない（同じ画面を映したときの合わせ鏡を防ぐ）
@@ -97,7 +97,7 @@ final class CaptureManager {
             state = .running
         } catch {
             needsPermission = !CGPreflightScreenCaptureAccess()
-            state = .error(needsPermission ? "画面収録の許可が必要です" : error.localizedDescription)
+            state = .error(needsPermission ? String(localized: "画面収録の許可が必要です") : error.localizedDescription)
         }
     }
 
@@ -130,7 +130,7 @@ final class CaptureManager {
     private func streamDidStop(_ message: String) {
         stream = nil
         layer.contents = nil
-        state = .error("キャプチャが停止しました：\(message)")
+        state = .error(String(localized: "キャプチャが停止しました：\(message)"))
     }
 }
 
