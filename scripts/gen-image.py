@@ -31,7 +31,11 @@ Render these texts exactly, character by character, do NOT invent, add, drop, or
 All Japanese characters must be accurate, legible, and correctly formed. No garbled, invented, or duplicated characters."""),
 
     "scene": ("scene.png", "16:9", f"""Generate an image: an illustration of a classroom scene explaining how the app works.
-Viewpoint: from the side, showing a teacher standing at a lectern facing the students, with a MacBook on the lectern. Behind the teacher, mounted on the wall and facing the students, a large monitor displays a lecture slide (abstract shapes only). The teacher does not turn around; instead they look down at the MacBook, whose screen shows a small floating preview window outlined in orange ({ORANGE}) mirroring the big monitor. A subtle dotted orange line connects the big monitor to the preview window. A few students seen from behind at desks in the foreground.
+Viewpoint: a SIDE VIEW (profile, like a cross-section) of a classroom, so the directions everyone faces are obvious.
+Left side of the image: a large monitor mounted on the left wall, its screen facing RIGHT toward the students, showing a lecture slide (abstract shapes only).
+Just in front of that monitor (to its right): a teacher standing at a lectern. The teacher FACES RIGHT, toward the students, with their BACK to the big monitor. The teacher cannot see the monitor behind them. The teacher looks down at a MacBook on the lectern; the laptop screen faces the teacher and shows a small floating preview window outlined in orange ({ORANGE}) that mirrors the big monitor behind them.
+A subtle dotted orange line goes from the big monitor behind the teacher to the preview window on the laptop.
+Right side of the image: several students sitting at desks, FACING LEFT toward the teacher and the big monitor, seen in profile.
 Palette: soft off-white and light gray room, indigo-navy accents, cool blue screen light, orange highlights. Style: clean modern flat vector illustration, friendly, minimal detail, professional, high quality. No text, no letters, no logos, no watermark."""),
 }
 
