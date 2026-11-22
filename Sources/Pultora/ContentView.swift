@@ -33,10 +33,7 @@ struct ContentView: View {
                 .help(LocalizedStringKey(capture.isRunning ? "プレビュー中" : "停止中"))
             Picker("表示先", selection: Binding(
                 get: { capture.selectedID },
-                set: { id in
-                    capture.selectedID = id
-                    Task { await capture.restartIfRunning() }
-                }
+                set: { capture.select($0) }
             )) {
                 ForEach(capture.displays) { display in
                     (display.isMain ? Text("\(display.name)（メイン）") : Text(display.name))
@@ -129,16 +126,20 @@ struct ContentView: View {
     }
 
     private func showSpaces() {
-        guard let id = capture.selectedID, ensureAccessibility(),
-              let screen = windowController.window?.screen ?? NSScreen.main else { return }
+        guard let id = capture.selectedID, ensureAccessibility(), let screen = teacherScreen(not: id) else { return }
         SpacePicker.show(on: screen, display: id, displayName: capture.displays.first { $0.id == id }?.name ?? String(localized: "外部画面"))
     }
 
     private func sendWindow() {
-        guard let id = capture.selectedID, ensureAccessibility(),
-              let screen = windowController.window?.screen ?? NSScreen.main else { return }
+        guard let id = capture.selectedID, ensureAccessibility(), let screen = teacherScreen(not: id) else { return }
         let name = capture.displays.first { $0.id == id }?.name ?? String(localized: "外部画面")
         WindowPicker.show(on: screen, display: id, displayName: name)
+    }
+
+    /// 一覧を出す画面。先生のウィンドウの一覧が生徒側に出ないよう、映している画面は避ける
+    private func teacherScreen(not display: CGDirectDisplayID) -> NSScreen? {
+        ([windowController.window?.screen].compactMap { $0 } + NSScreen.screens).first { $0.displayID != display }
+            ?? NSScreen.main
     }
 
     private func cycleWindow() {

@@ -28,6 +28,8 @@ final class CaptureManager {
     @ObservationIgnored private var config: SCStreamConfiguration?
     @ObservationIgnored private let sink: FrameSink
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
+    @ObservationIgnored private var userChose = false        // 表示先を手で選んだ。その画面がある間は選び直さない
+    @ObservationIgnored private var resumeOnReturn = false   // 映していた外部画面が抜けた。挿し直したら映し直す
 
     /// 操作中は 60fps にして遅れを減らす。カーソルはプレビュー側ですぐ描くので、映像からは消す（遅れて二重に見えるため）
     @ObservationIgnored private var isOperating = false
@@ -37,8 +39,8 @@ final class CaptureManager {
         layer.backgroundColor = NSColor.black.cgColor
         layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         sink = FrameSink(layer: layer)
-        sink.onStop = { [weak self] message in
-            Task { @MainActor in self?.streamDidStop(message) }
+        sink.onStop = { [weak self] stream, message in
+            Task { @MainActor in self?.streamDidStop(stream, message) }
         }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -52,21 +54,39 @@ final class CaptureManager {
 
     func refreshDisplays() {
         displays = NSScreen.screens.compactMap { screen in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-            else { return nil }
+            guard let id = screen.displayID else { return nil }
             return Display(id: id, name: screen.localizedName, isMain: CGDisplayIsMain(id) != 0)
         }
-        if let id = selectedID, displays.contains(where: { $0.id == id }) { return }
-
-        // 選択中のディスプレイが消えた（または未選択）。外部ディスプレイを優先して選び直す。
-        let wasCapturing = stream != nil
-        selectedID = (displays.first { !$0.isMain } ?? displays.first)?.id
-        if wasCapturing {
+        // 外部画面を優先する。手で選んだ画面か外部画面が残っていれば、そのまま
+        let current = displays.first { $0.id == selectedID }
+        if let current, userChose || !current.isMain { return }
+        userChose = false
+        let next = (displays.first { !$0.isMain } ?? displays.first)?.id
+        guard next != selectedID else { return }
+        selectedID = next
+        if current == nil, stream != nil {
+            // 映していた画面が抜けた。メイン画面は映さずに止め、挿し直されたら映し直す
+            resumeOnReturn = true
             Task {
                 await stop()
                 state = .error(String(localized: "ディスプレイが切断されました"))
             }
+        } else if resumeOnReturn || stream != nil {
+            // 外部画面がつながった（挿し直し、または後から挿した）
+            resumeOnReturn = false
+            Task {
+                await stop()
+                await start()
+            }
         }
+    }
+
+    /// 表示先のメニューで選んだとき
+    func select(_ id: CGDirectDisplayID?) {
+        selectedID = id
+        userChose = true
+        resumeOnReturn = false
+        Task { await restartIfRunning() }
     }
 
     func start() async {
@@ -95,6 +115,9 @@ final class CaptureManager {
             self.config = config
             needsPermission = false
             state = .running
+            // 開始を待つ間に表示先や直接操作が変わっていたら、ここで合わせる
+            if selectedID != id { await restartIfRunning() }
+            else if config.showsCursor == isOperating { await setOperating(isOperating) }
         } catch {
             needsPermission = !CGPreflightScreenCaptureAccess()
             state = .error(needsPermission ? String(localized: "画面収録の許可が必要です") : error.localizedDescription)
@@ -127,8 +150,10 @@ final class CaptureManager {
         await start()
     }
 
-    private func streamDidStop(_ message: String) {
-        stream = nil
+    private func streamDidStop(_ stopped: ObjectIdentifier, _ message: String) {
+        guard let stream, ObjectIdentifier(stream) == stopped else { return }   // 止めた後の古いストリームの通知
+        self.stream = nil
+        needsPermission = !CGPreflightScreenCaptureAccess()
         layer.contents = nil
         state = .error(String(localized: "キャプチャが停止しました：\(message)"))
     }
@@ -137,7 +162,7 @@ final class CaptureManager {
 /// SCStream のコールバックを受ける。キャプチャ用キューから呼ばれる。
 private final class FrameSink: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "jp.wondercreate.pultora.frames")
-    var onStop: (@Sendable (String) -> Void)?   // 開始前に一度だけ設定する
+    var onStop: (@Sendable (ObjectIdentifier, String) -> Void)?   // 開始前に一度だけ設定する
     private let layer: CALayer
 
     init(layer: CALayer) { self.layer = layer }
@@ -155,6 +180,6 @@ private final class FrameSink: NSObject, SCStreamOutput, SCStreamDelegate, @unch
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        onStop?(error.localizedDescription)
+        onStop?(ObjectIdentifier(stream), error.localizedDescription)
     }
 }

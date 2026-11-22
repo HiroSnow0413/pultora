@@ -25,6 +25,7 @@ enum SpacePicker {
 
             guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
             let bounds = CGDisplayBounds(display)
+            guard bounds.width > 0, bounds.height > 0 else { return }   // 読み込み中にケーブルが抜けた
             for space in spaces {
                 if space.id == current, let scDisplay = content.displays.first(where: { $0.displayID == display }) {
                     let filter = SCContentFilter(display: scDisplay, excludingWindows: [])

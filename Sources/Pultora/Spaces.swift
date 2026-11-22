@@ -12,7 +12,8 @@ enum Spaces {
 
     /// ディスプレイのデスクトップを左から順に、表示中のものの id と一緒に返す。
     static func list(on display: CGDirectDisplayID) -> (spaces: [Space], current: Int)? {
-        let monitors = CGSCopyManagedDisplaySpaces(CGSMainConnectionID()) as? [[String: Any]] ?? []
+        guard let mainConnection, let copyManagedDisplaySpaces,
+              let monitors = copyManagedDisplaySpaces(mainConnection())?.takeRetainedValue() as? [[String: Any]] else { return nil }
         return parse(monitors, display: uuid(of: display), apps: apps(in:))
     }
 
@@ -45,8 +46,9 @@ enum Spaces {
     /// そのデスクトップにある普通のウィンドウ（手前から順。frame は CG 座標）。
     static func windows(in space: Int) -> [(id: CGWindowID, frame: CGRect, app: String)] {
         var setTags: Int64 = 0, clearTags: Int64 = 0
-        let windows = CGSCopyWindowsWithOptionsAndTags(CGSMainConnectionID(), 0, [space] as CFArray, 2, &setTags, &clearTags)
-            as? [UInt32] ?? []
+        guard let mainConnection, let copyWindowsWithOptionsAndTags,
+              let windows = copyWindowsWithOptionsAndTags(mainConnection(), 0, [space] as CFArray, 2, &setTags, &clearTags)?
+                .takeRetainedValue() as? [UInt32] else { return [] }
         var ids = windows.map { UnsafeRawPointer(bitPattern: UInt($0)) }
         guard let array = CFArrayCreate(nil, &ids, ids.count, nil),
               let infos = CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]] else { return [] }
@@ -75,6 +77,7 @@ enum Spaces {
                   let to = spaces.firstIndex(of: target), from != to else { return }
             await InputPoster.switchSpace(on: display, toRight: to > from)
             await waitUntil(spaces[from + (to > from ? 1 : -1)].id, on: uuid)
+            if current(on: uuid) == spaces[from].id { return }   // ⌃←/→ が効かない（無効にされている）。カーソルを奪い続けない
         }
     }
 
@@ -82,9 +85,10 @@ enum Spaces {
     @MainActor private static func pressDesktopKey(_ number: Int, whileEnabled wait: () async -> Void) async {
         let hotKey = Int32(117 + number)   // 118 = デスクトップ 1
         var character: UInt16 = 0, key: UInt16 = 0, modifiers: UInt32 = 0
-        guard CGSGetSymbolicHotKeyValue(hotKey, &character, &key, &modifiers) == .success else { return }
-        let wasEnabled = CGSIsSymbolicHotKeyEnabled(hotKey)
-        if !wasEnabled { _ = CGSSetSymbolicHotKeyEnabled(hotKey, true) }
+        guard let getSymbolicHotKeyValue, let isSymbolicHotKeyEnabled, let setSymbolicHotKeyEnabled,
+              getSymbolicHotKeyValue(hotKey, &character, &key, &modifiers) == 0 else { return }
+        let wasEnabled = isSymbolicHotKeyEnabled(hotKey)
+        if !wasEnabled { _ = setSymbolicHotKeyEnabled(hotKey, true) }
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else { continue }
             event.flags = CGEventFlags(rawValue: UInt64(modifiers))
@@ -92,7 +96,7 @@ enum Spaces {
             event.post(tap: .cghidEventTap)
         }
         await wait()
-        if !wasEnabled { _ = CGSSetSymbolicHotKeyEnabled(hotKey, false) }
+        if !wasEnabled { _ = setSymbolicHotKeyEnabled(hotKey, false) }
     }
 
     @MainActor private static func waitUntil(_ space: Int, on uuid: String) async {
@@ -102,7 +106,8 @@ enum Spaces {
     }
 
     private static func current(on uuid: String) -> Int {
-        CGSManagedDisplayGetCurrentSpace(CGSMainConnectionID(), uuid as CFString)
+        guard let mainConnection, let managedDisplayGetCurrentSpace else { return 0 }
+        return managedDisplayGetCurrentSpace(mainConnection(), uuid as CFString)
     }
 
     private static func uuid(of display: CGDirectDisplayID) -> String {
@@ -110,15 +115,17 @@ enum Spaces {
     }
 }
 
-// 非公開の CGS 関数（SkyLight）
-@_silgen_name("CGSMainConnectionID") private func CGSMainConnectionID() -> Int32
-@_silgen_name("CGSCopyManagedDisplaySpaces") private func CGSCopyManagedDisplaySpaces(_ cid: Int32) -> CFArray
-@_silgen_name("CGSManagedDisplayGetCurrentSpace") private func CGSManagedDisplayGetCurrentSpace(_ cid: Int32, _ display: CFString) -> Int
-@_silgen_name("CGSCopyWindowsWithOptionsAndTags")
-private func CGSCopyWindowsWithOptionsAndTags(_ cid: Int32, _ owner: Int32, _ spaces: CFArray, _ options: Int32,
-                                              _ setTags: UnsafeMutablePointer<Int64>, _ clearTags: UnsafeMutablePointer<Int64>) -> CFArray
-@_silgen_name("CGSGetSymbolicHotKeyValue")
-private func CGSGetSymbolicHotKeyValue(_ hotKey: Int32, _ character: UnsafeMutablePointer<UInt16>,
-                                       _ key: UnsafeMutablePointer<UInt16>, _ modifiers: UnsafeMutablePointer<UInt32>) -> CGError
-@_silgen_name("CGSIsSymbolicHotKeyEnabled") private func CGSIsSymbolicHotKeyEnabled(_ hotKey: Int32) -> Bool
-@_silgen_name("CGSSetSymbolicHotKeyEnabled") private func CGSSetSymbolicHotKeyEnabled(_ hotKey: Int32, _ enabled: Bool) -> CGError
+// 非公開の CGS 関数（SkyLight）。将来の macOS で消えても起動できるよう、実行時に探す。
+// 見つからなければ「画面一覧」は空振り（beep）になり、ほかの機能はそのまま動く
+private func cgs<T>(_ name: String, _: T.Type) -> T? {
+    dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: T.self) }   // -2 = RTLD_DEFAULT
+}
+private let mainConnection = cgs("CGSMainConnectionID", (@convention(c) () -> Int32).self)
+private let copyManagedDisplaySpaces = cgs("CGSCopyManagedDisplaySpaces", (@convention(c) (Int32) -> Unmanaged<CFArray>?).self)
+private let managedDisplayGetCurrentSpace = cgs("CGSManagedDisplayGetCurrentSpace", (@convention(c) (Int32, CFString) -> Int).self)
+private let copyWindowsWithOptionsAndTags = cgs("CGSCopyWindowsWithOptionsAndTags",
+    (@convention(c) (Int32, Int32, CFArray, Int32, UnsafeMutablePointer<Int64>, UnsafeMutablePointer<Int64>) -> Unmanaged<CFArray>?).self)
+private let getSymbolicHotKeyValue = cgs("CGSGetSymbolicHotKeyValue",
+    (@convention(c) (Int32, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt32>) -> Int32).self)
+private let isSymbolicHotKeyEnabled = cgs("CGSIsSymbolicHotKeyEnabled", (@convention(c) (Int32) -> Bool).self)
+private let setSymbolicHotKeyEnabled = cgs("CGSSetSymbolicHotKeyEnabled", (@convention(c) (Int32, Bool) -> Int32).self)

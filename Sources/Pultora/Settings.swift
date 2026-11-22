@@ -29,7 +29,8 @@ enum Prefs {
     @MainActor static func relaunch() {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+            guard error == nil else { return }   // 新しいほうが起動できなければ、こちらを残す
             Task { @MainActor in NSApp.terminate(nil) }
         }
     }
@@ -45,6 +46,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.exitPushKey) private var exitPush = Prefs.defaultExitPush
     @State private var language = Prefs.language
     @State private var launchedLanguage = Prefs.language
+    @State private var relaunching = false
 
     var body: some View {
         Form {
@@ -70,7 +72,11 @@ struct SettingsView: View {
                 }
                 .onChange(of: language) { Prefs.language = language }
                 if language != launchedLanguage {
-                    Button("Pultora を再起動して切り替える") { Prefs.relaunch() }
+                    Button("Pultora を再起動して切り替える") {
+                        relaunching = true   // 連打で2つ起動しないように
+                        Prefs.relaunch()
+                    }
+                    .disabled(relaunching)
                 }
                 Text("ほかの言語は、応援のときに希望の言語を書いてください。要望の多い言語から追加を考えます。")
                     .font(.caption).foregroundStyle(.secondary)

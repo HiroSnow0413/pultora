@@ -26,7 +26,8 @@ enum WindowMover {
     static func frame(of window: AXUIElement) -> CGRect? {
         guard let position = value(window, kAXPositionAttribute), let size = value(window, kAXSizeAttribute) else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
+              AXValueGetValue(position as! AXValue, .cgPoint, &origin),
               AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
         return CGRect(origin: origin, size: extent)
     }
@@ -89,8 +90,7 @@ enum WindowMover {
 
     /// ディスプレイの、メニューバーと Dock を除いた領域（CG 座標）。
     @MainActor static func visibleFrame(of display: CGDirectDisplayID) -> CGRect? {
-        NSScreen.screens.first { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == display }
-            .map { cgRect($0.visibleFrame) }
+        NSScreen.screens.first { $0.displayID == display }.map { cgRect($0.visibleFrame) }
     }
 
     // AppKit のスクリーン座標（左下原点）→ CG（メイン画面左上原点）
@@ -110,4 +110,8 @@ enum WindowMover {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
     }
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID? { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
 }

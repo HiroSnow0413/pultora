@@ -48,7 +48,7 @@ struct PreviewView: NSViewRepresentable {
         private var push = CGVector.zero
         private var exitProgress: CGFloat = 0
         private var suppressEntry = false      // 戻した位置がプレビュー内だったとき、すぐ入り直さないため
-        private var grab: (window: AXUIElement, offset: CGVector)?   // サブモニター上でつかんだウィンドウ
+        private var grab: (window: AXUIElement, offset: CGVector, origin: CGPoint)?   // サブモニター上で押したウィンドウ
 
         let cursorLayer: CALayer = {
             let layer = CALayer()
@@ -77,6 +77,9 @@ struct PreviewView: NSViewRepresentable {
             }
         }
 
+        /// 外部画面が無くて、このウィンドウのある画面そのものを映している。出入りの仕掛けは働かせない
+        private var previewsOwnScreen: Bool { display != nil && display == window?.screen?.displayID }
+
         private func mapping() -> (content: CGRect, display: CGRect)? {
             guard let id = display else { return nil }
             let display = CGDisplayBounds(id)
@@ -87,7 +90,7 @@ struct PreviewView: NSViewRepresentable {
 
         override func mouseMoved(with event: NSEvent) {
             let point = convert(event.locationInWindow, from: nil)
-            guard !InputPoster.isOwn(event), let map = mapping() else { return }
+            guard !InputPoster.isOwn(event), !previewsOwnScreen, let map = mapping() else { return }
             // 縁の数 pt はウィンドウのリサイズ用に残す
             guard map.content.insetBy(dx: 4, dy: 4).contains(point) else {
                 suppressEntry = false
@@ -118,7 +121,7 @@ struct PreviewView: NSViewRepresentable {
         }
 
         private func track(_ event: NSEvent) {
-            guard let id = display, let cgEvent = event.cgEvent else { return }
+            guard let id = display, !previewsOwnScreen, let cgEvent = event.cgEvent else { return }
             let location = cgEvent.location
             let sub = CGDisplayBounds(id)
             showCursor(at: sub.contains(location) ? location : nil)
@@ -131,7 +134,7 @@ struct PreviewView: NSViewRepresentable {
                 grab = nil
                 if sub.contains(location), let window = WindowMover.window(at: location),
                    let frame = WindowMover.frame(of: window) {
-                    grab = (window, CGVector(dx: location.x - frame.minX, dy: location.y - frame.minY))
+                    grab = (window, CGVector(dx: location.x - frame.minX, dy: location.y - frame.minY), frame.origin)
                 }
                 return
             }
@@ -188,11 +191,12 @@ struct PreviewView: NSViewRepresentable {
                                  y: min(max(screenPoint.y, visible.minY), visible.maxY - 1))
             InputPoster.moveCursor(to: target)
 
-            // ウィンドウをつかんだまま出たとき：カーソルに付いてこなかったら Accessibility API で連れてくる
+            // ウィンドウをつかんだまま出たとき：カーソルに付いてこなかったら Accessibility API で連れてくる。
+            // ウィンドウが動いていなければ、文字の範囲選択などのドラッグなので連れてこない
             guard NSEvent.pressedMouseButtons & 1 != 0, let grab, let id = display else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))
-                guard let frame = WindowMover.frame(of: grab.window),
+                guard let frame = WindowMover.frame(of: grab.window), frame.origin != grab.origin,
                       CGDisplayBounds(id).contains(CGPoint(x: frame.midX, y: frame.midY)) else { return }
                 let cursor = CGEvent(source: nil)?.location ?? target
                 WindowMover.setOrigin(grab.window, CGPoint(x: cursor.x - grab.offset.dx, y: cursor.y - grab.offset.dy))
