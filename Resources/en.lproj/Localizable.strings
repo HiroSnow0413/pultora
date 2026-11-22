@@ -61,3 +61,6 @@
 "強い" = "Strong";
 "「直接操作」のとき、外部画面の端にカーソルを %lld pt 押し当てるとメイン画面へ戻ります。弱くすると、外部画面のメニューバーや Dock へ素早く動かしただけで戻ってしまいます。" = "In Control mode, pushing the pointer %lld pt against an edge of the external display returns it to the main display. If this is too weak, quickly moving to the external display’s menu bar or Dock may send the pointer back.";
 "初期値に戻す" = "Restore Defaults";
+"言語" = "Language";
+"Mac の言語設定に合わせて切り替わります。ほかの言語は、ご要望があれば追加します。" = "Follows your Mac’s language setting. More languages may be added on request.";
+"Pultora を応援する…" = "Support Pultora…";

@@ -9,6 +9,8 @@ enum Prefs {
     static var zoomStep: CGFloat { value(zoomStepKey, defaultZoomStep) }
     /// 外部画面の端にこれだけ押し当てたらメイン画面へ戻す（pt）。小さいとメニューバーへ素早く動かしただけで戻ってしまう
     static var exitPush: CGFloat { value(exitPushKey, defaultExitPush) }
+    /// 応援の Stripe Payment Link。nil のあいだは設定画面にリンクを出さない
+    static let supportURL: URL? = nil
 
     private static func value(_ key: String, _ fallback: Double) -> CGFloat {
         CGFloat(UserDefaults.standard.object(forKey: key) as? Double ?? fallback)
@@ -35,6 +37,14 @@ struct SettingsView: View {
                 } minimumValueLabel: { Text("弱い") } maximumValueLabel: { Text("強い") }
                 Text("「直接操作」のとき、外部画面の端にカーソルを \(Int(exitPush)) pt 押し当てるとメイン画面へ戻ります。弱くすると、外部画面のメニューバーや Dock へ素早く動かしただけで戻ってしまいます。")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("言語") { Text(verbatim: "日本語 / English") }
+                Text("Mac の言語設定に合わせて切り替わります。ほかの言語は、ご要望があれば追加します。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let url = Prefs.supportURL {
+                    Link("Pultora を応援する…", destination: url)
+                }
             }
             Section {
                 Button("初期値に戻す") {
