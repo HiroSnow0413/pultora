@@ -21,6 +21,9 @@
 
 ## 動作環境
 
+> [!NOTE]
+> 「画面一覧」は、macOS の公開されていない仕組みを使っています。macOS のアップデートで動かなくなることがあります。
+
 - macOS 15 以降
 - Xcode（Swift 6）
 
@@ -56,4 +59,8 @@ Pultora の表示先メニューで「Pultora Test Display」を選ぶ。ウィ�
 
 ## ライセンス
 
-MIT
+ソースコードは [MIT ライセンス](LICENSE) です。
+
+ただし「Pultora」の名前とアイコン・画像（`images/`、`Resources/AppIcon.icns`）は MIT の対象外です。改造版を配るときは、別の名前とアイコンにしてください。
+
+The source code is licensed under the [MIT License](LICENSE). The name "Pultora" and its icon and images (`images/`, `Resources/AppIcon.icns`) are not covered by the license; please use a different name and icon for modified versions.
