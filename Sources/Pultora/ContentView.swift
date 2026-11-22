@@ -98,12 +98,10 @@ struct ContentView: View {
                 }
                 .disabled(noDisplay)
                 Spacer(minLength: 6)
-                // 外部画面が別のデスクトップに切り替わったとき、トラックパッドのジェスチャーではメイン側が動いてしまうため
-                BarItem("デスクトップ") {
-                    BarButton(name: "左のデスクトップ", symbol: "chevron.left",
-                              help: "外部画面のデスクトップを左へ切り替える") { switchSpace(toRight: false) }
-                    BarButton(name: "右のデスクトップ", symbol: "chevron.right",
-                              help: "外部画面のデスクトップを右へ切り替える") { switchSpace(toRight: true) }
+                // 抜き挿しで外部画面が別のデスクトップになったとき用。左右に順に送ると途中のデスクトップが映るので、一覧から選ぶ
+                BarItem("デスクトップ…") {
+                    BarButton(name: "デスクトップを選ぶ", symbol: "squares.below.rectangle",
+                              help: "外部画面のデスクトップを一覧にし、選んだものに切り替える", action: showSpaces)
                 }
                 .disabled(noDisplay)
                 Spacer(minLength: 6)
@@ -130,9 +128,23 @@ struct ContentView: View {
         Task { await capture.setOperating(on) }
     }
 
-    private func switchSpace(toRight: Bool) {
+    /// 外部画面のデスクトップだけをメニューにする（メイン画面のものは出さない）
+    private func showSpaces() {
         guard let id = capture.selectedID, ensureAccessibility() else { return }
-        Task { await InputPoster.switchSpace(on: id, toRight: toRight) }
+        guard let (spaces, current) = Spaces.list(on: id), !spaces.isEmpty else { NSSound.beep(); return }
+        let name = capture.displays.first { $0.id == id }?.name ?? "外部画面"
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: "「\(name)」のデスクトップ"))
+        var number = 0
+        for space in spaces {
+            if space.isDesktop { number += 1 }
+            let title = space.isDesktop ? "デスクトップ \(number)" : "フルスクリーン：\(space.apps.first ?? "アプリ")"
+            let item = ActionItem(title) { Task { await Spaces.show(space, on: id) } }
+            item.subtitle = space.apps.isEmpty ? "ウィンドウなし" : space.apps.joined(separator: "、")
+            item.state = space.id == current ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     private func sendWindow() {
@@ -261,6 +273,21 @@ private struct BarButton: View {
         .accessibilityLabel(name)
         .help(help)
     }
+}
+
+/// 選ばれたら handler を呼ぶメニュー項目
+private final class ActionItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(_ title: String, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        target = self
+    }
+
+    required init(coder: NSCoder) { fatalError() }
+
+    @objc private func run() { handler() }
 }
 
 /// 中のボタンが、別のアプリがアクティブなときでも1回のクリックで効くようにする。

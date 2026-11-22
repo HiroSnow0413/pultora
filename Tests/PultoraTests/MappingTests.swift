@@ -87,3 +87,18 @@ private let display = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     #expect(steps.count < 25)                                    // 0.4 秒以内（16ms × 25）に終わる
     #expect(zip(steps, steps.dropFirst()).allSatisfy { abs($0) >= abs($1) })   // だんだん遅くなる
 }
+
+@Test func spacesAreNumberedAcrossDisplays() {
+    let desktop = { (id: Int) in ["ManagedSpaceID": id, "type": 0] as [String: Any] }
+    let monitors: [[String: Any]] = [
+        ["Display Identifier": "MAIN", "Current Space": desktop(1), "Spaces": [desktop(1), desktop(2)]],
+        ["Display Identifier": "EXT", "Current Space": desktop(7),
+         "Spaces": [desktop(5), ["ManagedSpaceID": 6, "type": 4], desktop(7)]],
+    ]
+    let result = Spaces.parse(monitors, display: "EXT") { ["App\($0)"] }
+    #expect(result?.current == 7)
+    #expect(result?.spaces.map(\.id) == [5, 6, 7])
+    #expect(result?.spaces.map(\.number) == [3, nil, 4])   // ⌃3・フルスクリーン・⌃4
+    #expect(result?.spaces.first?.apps == ["App5"])
+    #expect(Spaces.parse(monitors, display: "NONE") { _ in [] } == nil)
+}
