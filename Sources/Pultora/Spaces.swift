@@ -37,20 +37,27 @@ enum Spaces {
 
     /// そのデスクトップに置かれているウィンドウのアプリ名（手前から順、重複なし）。
     private static func apps(in space: Int) -> [String] {
+        var names: [String] = []
+        for window in windows(in: space) where !names.contains(window.app) { names.append(window.app) }
+        return names
+    }
+
+    /// そのデスクトップにある普通のウィンドウ（手前から順。frame は CG 座標）。
+    static func windows(in space: Int) -> [(id: CGWindowID, frame: CGRect, app: String)] {
         var setTags: Int64 = 0, clearTags: Int64 = 0
         let windows = CGSCopyWindowsWithOptionsAndTags(CGSMainConnectionID(), 0, [space] as CFArray, 2, &setTags, &clearTags)
             as? [UInt32] ?? []
         var ids = windows.map { UnsafeRawPointer(bitPattern: UInt($0)) }
         guard let array = CFArrayCreate(nil, &ids, ids.count, nil),
               let infos = CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]] else { return [] }
-        var names: [String] = []
-        for info in infos where info[kCGWindowLayer as String] as? Int == 0 && info[kCGWindowOwnerPID as String] as? pid_t != getpid() {
-            guard let dict = info[kCGWindowBounds as String] as? NSDictionary,
+        return infos.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? pid_t != getpid(),
+                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let dict = info[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: dict), frame.width >= 120, frame.height >= 80,
-                  let name = info[kCGWindowOwnerName as String] as? String, !names.contains(name) else { continue }
-            names.append(name)
+                  let app = info[kCGWindowOwnerName as String] as? String else { return nil }
+            return (id, frame, app)
         }
-        return names
     }
 
     /// そのデスクトップへ直接切り替える（途中のデスクトップを映さない）。
