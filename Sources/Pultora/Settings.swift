@@ -2,13 +2,15 @@ import SwiftUI
 
 /// 設定の値（UserDefaults）。設定画面と、それを使う側の両方から読む
 enum Prefs {
-    static let zoomStepKey = "zoomStep", exitPushKey = "exitPush"
-    static let defaultZoomStep = 160.0, defaultExitPush = 60.0
+    static let zoomStepKey = "zoomStep", exitPushKey = "exitPush", cursorSpeedKey = "cursorSpeed"
+    static let defaultZoomStep = 160.0, defaultExitPush = 40.0, defaultCursorSpeed = 1.5
 
     /// 拡大・縮小ボタン1回で変わる横幅（pt）。400pt から、この刻みで大きくなる
     static var zoomStep: CGFloat { value(zoomStepKey, defaultZoomStep) }
     /// 外部画面の端にこれだけ押し当てたらメイン画面へ戻す（pt）。小さいとメニューバーへ素早く動かしただけで戻ってしまう
-    static var exitPush: CGFloat { value(exitPushKey, defaultExitPush) }
+    static var exitPush: CGFloat { min(value(exitPushKey, defaultExitPush), 100) }   // 以前の上限 200 で保存した値も 100 まで
+    /// 直接操作のとき、外部画面でのカーソルの動きを何倍にするか。実寸だとプレビュー上では縮んで遅く見えるため
+    static var cursorSpeed: CGFloat { value(cursorSpeedKey, defaultCursorSpeed) }
     /// 応援の Stripe Payment Link（WONDER CREATE のアカウント）。設定画面の「言語」の節に出す
     static let supportURL = URL(string: "https://buy.stripe.com/3cI4gBcpugs8aoZeTd9IQ01")
 
@@ -44,6 +46,7 @@ enum Prefs {
 struct SettingsView: View {
     @AppStorage(Prefs.zoomStepKey) private var zoomStep = Prefs.defaultZoomStep
     @AppStorage(Prefs.exitPushKey) private var exitPush = Prefs.defaultExitPush
+    @AppStorage(Prefs.cursorSpeedKey) private var cursorSpeed = Prefs.defaultCursorSpeed
     @State private var language = Prefs.language
     @State private var launchedLanguage = Prefs.language
     @State private var relaunching = false
@@ -58,10 +61,17 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Slider(value: $exitPush, in: 20...200, step: 10) {
+                Slider(value: $exitPush, in: 20...100, step: 10) {
                     Text("メイン画面に戻る引っかかり")
                 } minimumValueLabel: { Text("弱い") } maximumValueLabel: { Text("強い") }
                 Text("「直接操作」のとき、外部画面の端にカーソルを \(Int(exitPush)) pt 押し当てるとメイン画面へ戻ります。弱くすると、外部画面のメニューバーや Dock へ素早く動かしただけで戻ってしまいます。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Slider(value: $cursorSpeed, in: 1...3, step: 0.25) {
+                    Text("外部画面でのカーソルの速さ")
+                } minimumValueLabel: { Text("実寸") } maximumValueLabel: { Text("速い") }
+                Text("「直接操作」のとき、外部画面のカーソルを Mac の設定の \(cursorSpeed.formatted(.number.precision(.fractionLength(0...2)))) 倍の速さで動かします。プレビューは縮小して映すので、実寸のままだと遅く見えます。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -88,6 +98,7 @@ struct SettingsView: View {
                 Button("初期値に戻す") {
                     zoomStep = Prefs.defaultZoomStep
                     exitPush = Prefs.defaultExitPush
+                    cursorSpeed = Prefs.defaultCursorSpeed
                 }
             }
         }

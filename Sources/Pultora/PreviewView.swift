@@ -142,6 +142,7 @@ struct PreviewView: NSViewRepresentable {
             if sub.contains(location) {
                 if !onSub { onSub = true; push = .zero }
                 lastSub = location
+                if isOperating, Prefs.cursorSpeed > 1 { speedUp(from: location, by: cgEvent, in: sub) }
                 push.dx = InputPoster.edgePush(push.dx, position: location.x, min: sub.minX + 0.5, max: sub.maxX - 1.5,
                                                delta: CGFloat(cgEvent.getIntegerValueField(.mouseEventDeltaX)))
                 push.dy = InputPoster.edgePush(push.dy, position: location.y, min: sub.minY + 0.5, max: sub.maxY - 1.5,
@@ -155,6 +156,17 @@ struct PreviewView: NSViewRepresentable {
                 // 隣り合う辺を越えて、サブモニターから物理的に出た
                 leaveSub(toward: Self.nearestEdge(of: lastSub, in: sub))
             }
+        }
+
+        /// 外部画面での動きを設定の倍率まで足す（足した分だけ先へ送る）。端からははみ出さない
+        private func speedUp(from location: CGPoint, by event: CGEvent, in sub: CGRect) {
+            let extra = Prefs.cursorSpeed - 1
+            let target = CGPoint(
+                x: min(max(location.x + CGFloat(event.getIntegerValueField(.mouseEventDeltaX)) * extra, sub.minX), sub.maxX - 1),
+                y: min(max(location.y + CGFloat(event.getIntegerValueField(.mouseEventDeltaY)) * extra, sub.minY), sub.maxY - 1))
+            guard target != location else { return }
+            InputPoster.moveCursor(to: target)
+            lastSub = target
         }
 
         /// サブモニター上のカーソルを、プレビューの対応する位置に今の形のまま描く。
