@@ -15,7 +15,7 @@
 - 外部画面の中央のウィンドウをスクロールするボタン（直接操作にしなくてよい）
 - 「画面一覧」：外部画面のデスクトップだけを「送る…」と同じ一覧にし（縮小画像とアプリ名つき）、選んだものへ直接切り替える。途中のデスクトップは映さない
 - 設定（⌘,）：拡大・縮小の1段階の幅と、外部画面からメイン画面に戻るときの引っかかりの強さ
-- 日本語・英語（Mac の言語設定に合わせる。訳は `Resources/en.lproj/Localizable.strings`）。ほかの言語は要望があれば足す
+- 日本語・英語（設定で選べる。初期値は Mac の言語設定に合わせる。訳は `Resources/en.lproj/Localizable.strings`）。ほかの言語は、応援のときにもらった要望の多いものから足す
 
 Pultora は無料です。役に立ったら [Pultora を応援する](https://buy.stripe.com/3cI4gBcpugs8aoZeTd9IQ01)（株式会社 WONDER CREATE が Stripe で受け付けます。[特定商取引法に基づく表記](https://wonder-create.jp/legal/transactions/)）。
 

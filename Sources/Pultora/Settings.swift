@@ -12,6 +12,28 @@ enum Prefs {
     /// 応援の Stripe Payment Link（WONDER CREATE のアカウント）。設定画面の「言語」の節に出す
     static let supportURL = URL(string: "https://buy.stripe.com/3cI4gBcpugs8aoZeTd9IQ01")
 
+    /// アプリだけの表示言語（"ja" / "en"）。"" は Mac の設定に合わせる。
+    /// システム設定の「アプリごとの言語」と同じく、このアプリの AppleLanguages に書く。効くのは次の起動から
+    static var language: String {
+        get {
+            let domain = UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+            return (domain["AppleLanguages"] as? [String])?.first ?? ""
+        }
+        set {
+            if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+            else { UserDefaults.standard.set([newValue], forKey: "AppleLanguages") }
+        }
+    }
+
+    /// 言語を変えたあと、新しいプロセスを起こしてから自分を終える
+    @MainActor static func relaunch() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
+            Task { @MainActor in NSApp.terminate(nil) }
+        }
+    }
+
     private static func value(_ key: String, _ fallback: Double) -> CGFloat {
         CGFloat(UserDefaults.standard.object(forKey: key) as? Double ?? fallback)
     }
@@ -21,6 +43,8 @@ enum Prefs {
 struct SettingsView: View {
     @AppStorage(Prefs.zoomStepKey) private var zoomStep = Prefs.defaultZoomStep
     @AppStorage(Prefs.exitPushKey) private var exitPush = Prefs.defaultExitPush
+    @State private var language = Prefs.language
+    @State private var launchedLanguage = Prefs.language
 
     var body: some View {
         Form {
@@ -39,8 +63,16 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                LabeledContent("言語") { Text(verbatim: "日本語 / English") }
-                Text("Mac の言語設定に合わせて切り替わります。ほかの言語は、ご要望があれば追加します。")
+                Picker("言語", selection: $language) {
+                    Text("Mac の設定に合わせる").tag("")
+                    Text(verbatim: "日本語").tag("ja")
+                    Text(verbatim: "English").tag("en")
+                }
+                .onChange(of: language) { Prefs.language = language }
+                if language != launchedLanguage {
+                    Button("Pultora を再起動して切り替える") { Prefs.relaunch() }
+                }
+                Text("ほかの言語は、応援のときに希望の言語を書いてください。要望の多い言語から追加を考えます。")
                     .font(.caption).foregroundStyle(.secondary)
                 if let url = Prefs.supportURL {
                     Link("Pultora を応援する…", destination: url)
