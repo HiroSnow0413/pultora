@@ -9,8 +9,8 @@ enum Prefs {
     static var zoomStep: CGFloat { value(zoomStepKey, defaultZoomStep) }
     /// 外部画面の端にこれだけ押し当てたらメイン画面へ戻す（pt）。小さいとメニューバーへ素早く動かしただけで戻ってしまう
     static var exitPush: CGFloat { value(exitPushKey, defaultExitPush) }
-    /// 応援の Stripe Payment Link。nil のあいだは設定画面にリンクを出さない
-    static let supportURL: URL? = nil
+    /// 応援の Stripe Payment Link（WONDER CREATE のアカウント）。設定画面の「言語」の節に出す
+    static let supportURL = URL(string: "https://buy.stripe.com/3cI4gBcpugs8aoZeTd9IQ01")
 
     private static func value(_ key: String, _ fallback: Double) -> CGFloat {
         CGFloat(UserDefaults.standard.object(forKey: key) as? Double ?? fallback)
