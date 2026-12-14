@@ -1,7 +1,9 @@
 #!/bin/zsh
 # 配布用の DMG を作る：Developer ID で署名 → DMG → Apple の公証 → 公証の結果を DMG に添付。
 # 先に1回だけ必要：Developer ID Application の証明書と、
-#   xcrun notarytool store-credentials "pultora-notary" --apple-id <Apple Account> --team-id <Team ID>
+#   xcrun notarytool store-credentials "pultora-notary" --key <AuthKey_….p8> --key-id <キー ID> --issuer <Issuer ID>
+# キーは App Store Connect > ユーザとアクセス > 統合 > App Store Connect API の「チームキー」（権限は Developer）。
+# 公証は初めてのチームだと10分以上かかることがある。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
