@@ -1,6 +1,6 @@
 <p align="center"><img src="images/banner.png" alt="Pultora：振り返らずに、生徒の画面を。"></p>
 
-# <img src="images/icon.png" width="40" align="top" alt=""> Pultora（仮称）
+# <img src="images/icon.png" width="40" align="top" alt=""> Pultora
 
 教壇から振り返らずに、生徒側の HDMI モニター（拡張ディスプレイ）を Mac のメイン画面で確認・操作するための macOS アプリ。
 
