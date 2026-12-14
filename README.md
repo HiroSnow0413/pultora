@@ -20,7 +20,11 @@
 
 Pultora は無料です。役に立ったら [Pultora を応援する](https://buy.stripe.com/3cI4gBcpugs8aoZeTd9IQ01)（株式会社 WONDER CREATE が Stripe で受け付けます。[特定商取引法に基づく表記](https://wonder-create.jp/legal/transactions/)）。
 
-設計と開発計画は [docs/Pultora_設計書_開発計画書.md](docs/Pultora_設計書_開発計画書.md) を参照。
+## ダウンロード
+
+1. [最新版のページ](https://github.com/HiroSnow0413/pultora/releases/latest) から `Pultora-（バージョン）.dmg` をダウンロードして開く。
+2. Pultora を「Applications」（アプリケーション）フォルダにドラッグする。
+3. アプリケーションフォルダの Pultora を開き、下の「初回起動」に進む。
 
 ## 動作環境
 
@@ -28,9 +32,18 @@ Pultora は無料です。役に立ったら [Pultora を応援する](https://b
 > 「画面一覧」は、macOS の公開されていない仕組みを使っています。macOS のアップデートで動かなくなることがあります。そのときも Pultora は起動し、「画面一覧」以外の機能は使えます。
 
 - macOS 15 以降
-- Xcode（Swift 6）
+- Apple シリコンまたは Intel の Mac（Intel の実機ではまだ試していない）
+
+## 初回起動
+
+1. Pultora を開くと「画面収録」の許可を求められるので許可する。
+2. システム設定 > プライバシーとセキュリティ > 画面収録とシステムオーディオ録音 で Pultora をオンにする。
+3. Pultora を再起動する。
+4. 「直接操作」や「送る…」などを初めて使うと「アクセシビリティ」の許可を求められるので、システム設定 > プライバシーとセキュリティ > アクセシビリティ で Pultora をオンにする。プレビューを見るだけなら要らない。
 
 ## ビルド
+
+自分でビルドするときだけ必要な手順。Xcode（Swift 6）を使う。
 
 ```sh
 ./scripts/build.sh
@@ -40,11 +53,7 @@ Pultora は無料です。役に立ったら [Pultora を応援する](https://b
 
 配布用の DMG は `./scripts/release.sh` で作る（署名、Apple の公証、公証結果の添付まで）。先に必要なものは、スクリプトの先頭に書いてある。
 
-## 初回起動
-
-1. Pultora を開くと「画面収録」の許可を求められるので許可する。
-2. システム設定 > プライバシーとセキュリティ > 画面収録とシステムオーディオ録音 で Pultora をオンにする。
-3. Pultora を再起動する。
+設計と開発計画は [docs/Pultora_設計書_開発計画書.md](docs/Pultora_設計書_開発計画書.md) を参照。
 
 ## 外部モニターなしで試す（開発用）
 
