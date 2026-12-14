@@ -22,8 +22,8 @@
 
 - Swift + SwiftUIによるmacOSネイティブアプリ。
 - ScreenCaptureKitなどOS標準APIを優先する。
-- 当面は個人利用（Apple Development証明書で署名）。将来、WONDER CREATEのツールとしてGitHub Releasesで配布する可能性を残す（必須ではない）。
-  - 配布時はDeveloper ID署名＋公証が必要（Apple Developer Program）。
+- WONDER CREATEのツールとして、GitHub ReleasesでDMGを直接配布する（無料。応援はStripe）。
+  - Developer ID署名＋公証で配る（`scripts/release.sh`）。App内課金はDeveloper IDの配布では使えない。
   - 入力転送はサンドボックス内で動かないため非サンドボックスで作る。App Store配布は対象外。
   - 権限（画面収録・アクセシビリティ）は署名に紐づくため、Bundle IDと署名IDを最初から固定する。
 - 画面表示機能と入力転送機能を分離し、段階的に開発する。

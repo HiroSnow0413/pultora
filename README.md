@@ -36,7 +36,9 @@ Pultora は無料です。役に立ったら [Pultora を応援する](https://b
 ./scripts/build.sh
 ```
 
-`~/Applications/Pultora.app` ができる。署名には「Apple Development」証明書を使う。別の証明書を使うときは `PULTORA_SIGN_IDENTITY` で指定する。
+`~/Applications/Pultora.app` ができる（Apple シリコンと Intel の両方で動く）。署名には「Developer ID Application」証明書を使う。別の証明書を使うときは、名前を `PULTORA_SIGN_IDENTITY` で指定する（例：`PULTORA_SIGN_IDENTITY="Apple Development" ./scripts/build.sh`）。
+
+配布用の DMG は `./scripts/release.sh` で作る（署名、Apple の公証、公証結果の添付まで）。先に必要なものは、スクリプトの先頭に書いてある。
 
 ## 初回起動
 
